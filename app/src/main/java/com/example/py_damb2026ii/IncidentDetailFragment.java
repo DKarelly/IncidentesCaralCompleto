@@ -57,6 +57,19 @@ import androidx.core.content.ContextCompat;
 import android.widget.ImageView;
 import android.graphics.drawable.ColorDrawable;
 import com.bumptech.glide.Glide;
+import com.example.py_damb2026ii.util.SlaHelper;
+import android.net.Uri;
+import com.example.py_damb2026ii.local.AppDatabase;
+import com.example.py_damb2026ii.local.HistorialEntity;
+
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Log;
+
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import com.example.py_damb2026ii.local.IncidenteEntity;
+import com.example.py_damb2026ii.local.ActivoIncidenteEntity;
 
 public class IncidentDetailFragment extends Fragment {
 
@@ -72,7 +85,17 @@ public class IncidentDetailFragment extends Fragment {
     private String prioridadSeleccionada = "Media";
     private String prioridadOriginal = "Media";
     private static final int REQUEST_GPS_PERMISSION = 7001;
+    private Double latitudSucursalActual;
+    private Double longitudSucursalActual;
 
+    private final ExecutorService historialExecutor =
+            Executors.newSingleThreadExecutor();
+
+    private final Handler historialHandler =
+            new Handler(Looper.getMainLooper());
+
+    private boolean detalleServidorCargado = false;
+    private boolean resumenLocalDisponible = false;
     private boolean solicitudGpsEnCurso = false;
 
     private final List<RptaObtenerUsuarios.Usuario> tecnicosDisponibles = new ArrayList<>();
@@ -90,10 +113,15 @@ public class IncidentDetailFragment extends Fragment {
             idIncidenteActual = getArguments().getInt("id_incidente", -1);
         }
 
+        prepararDetalleVacio();
+
         binding.btnCambiarEstado.setOnClickListener(v -> mostrarDialogoCambioEstado());
         binding.btnGuardarCambios.setOnClickListener(v -> guardarCambiosAdmin());
         binding.btnCerrarIncidente.setOnClickListener(v -> cerrarIncidenteAdmin());
         binding.btnReabrirIncidente.setOnClickListener(v -> reabrirIncidenteAdmin());
+        binding.btnComoLlegar.setOnClickListener(
+                v -> abrirRutaSucursal()
+        );
 
         binding.btnVerificarEquipo.setOnClickListener(v -> {
             QrHelper.escanearQr(requireContext(), new QrHelper.OnQrScannedListener() {
@@ -111,9 +139,18 @@ public class IncidentDetailFragment extends Fragment {
         binding.btnPriorityBaja.setOnClickListener(v -> seleccionarPrioridad("Baja"));
 
         if (idIncidenteActual > 0) {
+
+            // Primero consultar datos guardados
+            cargarResumenLocal(idIncidenteActual);
+
+            // Después consultar información actualizada
             cargarDetalle(idIncidenteActual);
+
         } else {
-            binding.detailTitle.setText("No se seleccionó un incidente");
+
+            binding.detailTitle.setText(
+                    "No se seleccionó un incidente"
+            );
         }
 
         return binding.getRoot();
@@ -143,22 +180,60 @@ public class IncidentDetailFragment extends Fragment {
                     com.example.py_damb2026ii.util.SesionHelper.cerrarSesionPorVencimiento(requireContext());
                     return;
                 }
+                if (response.code() == 403 || response.code() == 404) {
 
-                if (!response.isSuccessful() || response.body() == null) {
-                    mostrarError("Error HTTP: " + response.code());
+                    detalleServidorCargado = true;
+                    prepararDetalleVacio();
+
+                    binding.detailTitle.setText(
+                            "Incidente no disponible"
+                    );
+
+                    mostrarError("No tienes acceso a este incidente");
+
                     return;
                 }
 
+
+                if (!response.isSuccessful() || response.body() == null) {
+
+                    mostrarError("Error HTTP: " + response.code());
+
+                    // Recuperar historial local si falla el servidor
+                    if (response.code() >= 500) {
+                        cargarHistorialLocal(idIncidente);
+                        cargarActivoLocal(idIncidente);
+                    }
+
+                    return;
+                }
+
+
                 RptaDetalleIncidente rpta = response.body();
+
+
 
                 if (rpta.getCode() != 1 || rpta.getData() == null || rpta.getData().incidente == null) {
                     mostrarError(rpta.getMsge());
                     return;
                 }
 
+                detalleServidorCargado = true;
                 mostrarIncidente(rpta.getData().incidente);
                 mostrarHistorial(rpta.getData().historial);
                 mostrarFotos(rpta.getData().fotos);
+
+                // Actualizar caché con el historial real de Flask
+                guardarHistorialLocal(
+                        idIncidente,
+                        rpta.getData().historial
+                );
+
+                // Guardar información del activo asociado
+                guardarActivoLocal(
+                        idIncidente,
+                        rpta.getData().incidente
+                );
 
                 if (esAdministrador() && !incidenteFinalizado()) {
                     cargarTecnicosInline();
@@ -172,7 +247,12 @@ public class IncidentDetailFragment extends Fragment {
 
                 if (!isAdded() || binding == null) return;
 
-                mostrarError("Error de conexión: " + throwable.getMessage());
+                mostrarError("Sin conexión con el servidor");
+
+                // Recuperar historial de Room
+                cargarHistorialLocal(idIncidente);
+                // Recuperar activo asociado desde Room
+                cargarActivoLocal(idIncidente);
             }
         });
     }
@@ -191,7 +271,10 @@ public class IncidentDetailFragment extends Fragment {
         binding.detailTecnico.setText(valorSeguro(incidente.tecnico, "Sin asignar"));
         binding.detailCategoria.setText(valorSeguro(incidente.categoria, "Sin categoría"));
         binding.detailSucursal.setText(valorSeguro(incidente.sucursal, "Sin sucursal"));
+        latitudSucursalActual = incidente.sucursal_latitud;
+        longitudSucursalActual = incidente.sucursal_longitud;
         binding.detailFecha.setText(formatearFechaCliente(incidente.fecha_registro));
+        actualizarSlaDetalle(incidente);
 
         binding.detailPriority.setText(valorSeguro(incidente.prioridad, "Media"));
         binding.detailStatus.setText(valorSeguro(incidente.estado, "Abierto"));
@@ -237,6 +320,19 @@ public class IncidentDetailFragment extends Fragment {
 
 
         String rol = sharedPref.getString("USER_ROLE", "");
+
+        // Mostrar acciones solamente al técnico
+        binding.layoutTecnicoAcciones.setVisibility(
+                "Técnico".equalsIgnoreCase(rol)
+                        ? View.VISIBLE
+                        : View.GONE
+        );
+
+        binding.btnComoLlegar.setVisibility(
+                "Técnico".equalsIgnoreCase(rol)
+                        ? View.VISIBLE
+                        : View.GONE
+        );
 
 
 
@@ -328,6 +424,156 @@ public class IncidentDetailFragment extends Fragment {
             }
         }
     }
+
+
+    private void guardarHistorialLocal(
+            int idIncidente,
+            List<RptaDetalleIncidente.CambioEstado> historial
+    ) {
+
+        int idUsuario = sharedPref.getInt("USER_ID", -1);
+
+        if (idUsuario <= 0 || historial == null) return;
+
+        String usuarioCache = String.valueOf(idUsuario);
+
+        Context contexto =
+                requireContext().getApplicationContext();
+
+        List<HistorialEntity> registros = new ArrayList<>();
+
+        for (RptaDetalleIncidente.CambioEstado cambio : historial) {
+
+            HistorialEntity entity = new HistorialEntity();
+
+            entity.id_incidente = idIncidente;
+            entity.id_usuario_cache = usuarioCache;
+            entity.estado_anterior = cambio.estado_anterior;
+            entity.estado_nuevo = cambio.estado_nuevo;
+            entity.comentario = cambio.comentario;
+            entity.usuario = cambio.usuario;
+            entity.fecha_cambio = cambio.fecha_cambio;
+
+            registros.add(entity);
+        }
+
+        historialExecutor.execute(() -> {
+
+            try {
+
+                // Evitar escribir datos de una sesión anterior
+                if (sharedPref.getInt("USER_ID", -1) != idUsuario) {
+                    return;
+                }
+
+                AppDatabase db =
+                        AppDatabase.getInstance(contexto);
+
+                // Reemplazar historial completo en una transacción
+                db.runInTransaction(() -> {
+
+                    db.historialDao().deleteByIncidenteUsuario(
+                            idIncidente,
+                            usuarioCache
+                    );
+
+                    if (!registros.isEmpty()) {
+                        db.historialDao().insertAll(registros);
+                    }
+                });
+
+                Log.d("HISTORIAL_ROOM",
+                        "Historial guardado: INC-" + idIncidente);
+
+            } catch (Exception e) {
+
+                Log.e("HISTORIAL_ROOM",
+                        "Error guardando historial", e);
+            }
+        });
+    }
+
+
+
+
+    private void cargarHistorialLocal(int idIncidente) {
+
+        int idUsuario = sharedPref.getInt("USER_ID", -1);
+
+        if (idUsuario <= 0) return;
+
+        String usuarioCache = String.valueOf(idUsuario);
+
+        Context contexto =
+                requireContext().getApplicationContext();
+
+        historialExecutor.execute(() -> {
+
+            try {
+
+                List<HistorialEntity> registros =
+                        AppDatabase.getInstance(contexto)
+                                .historialDao()
+                                .getHistorialPorIncidente(
+                                        idIncidente,
+                                        usuarioCache
+                                );
+
+                List<RptaDetalleIncidente.CambioEstado> historial =
+                        new ArrayList<>();
+
+                for (HistorialEntity entity : registros) {
+
+                    RptaDetalleIncidente.CambioEstado cambio =
+                            new RptaDetalleIncidente.CambioEstado();
+
+                    cambio.estado_anterior = entity.estado_anterior;
+                    cambio.estado_nuevo = entity.estado_nuevo;
+                    cambio.comentario = entity.comentario;
+                    cambio.usuario = entity.usuario;
+                    cambio.fecha_cambio = entity.fecha_cambio;
+
+                    historial.add(cambio);
+                }
+
+                historialHandler.post(() -> {
+
+                    if (!isAdded() || binding == null) return;
+
+                    if (idIncidenteActual != idIncidente) return;
+
+                    if (sharedPref.getInt("USER_ID", -1) != idUsuario) {
+                        return;
+                    }
+
+                    if (!historial.isEmpty()) {
+
+                        mostrarHistorial(historial);
+
+                        Snackbar.make(
+                                binding.getRoot(),
+                                "Sin conexión: mostrando historial guardado",
+                                Snackbar.LENGTH_LONG
+                        ).show();
+
+                    } else {
+
+                        Snackbar.make(
+                                binding.getRoot(),
+                                "No hay historial guardado en este dispositivo",
+                                Snackbar.LENGTH_LONG
+                        ).show();
+                    }
+                });
+
+            } catch (Exception e) {
+
+                Log.e("HISTORIAL_ROOM",
+                        "Error recuperando historial", e);
+            }
+        });
+    }
+
 
     private void mostrarHistorial(List<RptaDetalleIncidente.CambioEstado> historial) {
         LinearLayout contenedor = binding.detailHistorialContainer;
@@ -1372,11 +1618,26 @@ public class IncidentDetailFragment extends Fragment {
     }
 
     private void mostrarError(String mensaje) {
-        binding.detailTitle.setText("No se pudo cargar el incidente");
 
-        Snackbar.make(binding.getRoot(),
+        if (binding == null) return;
+
+        if (!resumenLocalDisponible
+                && !detalleServidorCargado) {
+
+            binding.detailTitle.setText(
+                    "Detalle no disponible"
+            );
+
+            binding.detailSubtitle.setText(
+                    "Sin información guardada"
+            );
+        }
+
+        Snackbar.make(
+                binding.getRoot(),
                 valorSeguro(mensaje, "Error desconocido"),
-                Snackbar.LENGTH_LONG).show();
+                Snackbar.LENGTH_LONG
+        ).show();
     }
 
     private boolean esAdministrador() {
@@ -1735,6 +1996,483 @@ public class IncidentDetailFragment extends Fragment {
                 if (!isAdded() || binding == null) return;
                 Snackbar.make(binding.getRoot(), "Error de red al verificar", Snackbar.LENGTH_SHORT).show();
             }
+
+
         });
     }
+
+    private void actualizarSlaDetalle(
+            RptaDetalleIncidente.Incidente incidente
+    ) {
+
+        long fechaRegistro = SlaHelper.parsearFecha(
+                incidente.fecha_registro
+        );
+
+        if (fechaRegistro <= 0) {
+            binding.detailSla.setText("SLA: fecha no disponible");
+            binding.detailSla.setTextColor(SlaHelper.COLOR_GRIS);
+            return;
+        }
+
+        long ahora = System.currentTimeMillis();
+
+        int estadoSla = SlaHelper.calcularSla(
+                incidente.prioridad,
+                incidente.estado,
+                fechaRegistro,
+                ahora
+        );
+
+        binding.detailSla.setText(
+                SlaHelper.textoSla(
+                        estadoSla,
+                        incidente.prioridad,
+                        fechaRegistro,
+                        ahora
+                )
+        );
+
+        binding.detailSla.setTextColor(
+                SlaHelper.colorSla(estadoSla)
+        );
+    }
+
+
+    private void abrirRutaSucursal() {
+
+        if (binding == null) return;
+
+        if (latitudSucursalActual == null ||
+                longitudSucursalActual == null) {
+
+            Snackbar.make(
+                    binding.getRoot(),
+                    "La sucursal no tiene coordenadas registradas",
+                    Snackbar.LENGTH_LONG
+            ).show();
+
+            return;
+        }
+
+        double lat = latitudSucursalActual;
+        double lon = longitudSucursalActual;
+
+        if (Double.isNaN(lat) || Double.isNaN(lon) ||
+                Double.isInfinite(lat) || Double.isInfinite(lon) ||
+                lat < -90 || lat > 90 ||
+                lon < -180 || lon > 180) {
+
+            Snackbar.make(
+                    binding.getRoot(),
+                    "Las coordenadas de la sucursal no son válidas",
+                    Snackbar.LENGTH_LONG
+            ).show();
+
+            return;
+        }
+
+        Uri uri = Uri.parse(
+                "https://www.google.com/maps/dir/?api=1"
+                        + "&destination=" + lat + "," + lon
+                        + "&travelmode=driving"
+        );
+
+        Intent intent = new Intent(
+                Intent.ACTION_VIEW,
+                uri
+        );
+
+        try {
+
+            startActivity(intent);
+
+        } catch (Exception e) {
+
+            Snackbar.make(
+                    binding.getRoot(),
+                    "No se pudo abrir Google Maps",
+                    Snackbar.LENGTH_LONG
+            ).show();
+        }
+    }
+
+
+    @Override
+    public void onDestroy() {
+        historialExecutor.shutdown();
+        super.onDestroy();
+    }
+
+
+
+
+    private void prepararDetalleVacio() {
+
+        binding.detailCode.setText(
+                idIncidenteActual > 0
+                        ? String.format(Locale.getDefault(),
+                        "INC-%03d", idIncidenteActual)
+                        : ""
+        );
+
+        binding.detailSubtitle.setText("Cargando información...");
+        binding.detailSubtitle.setVisibility(View.VISIBLE);
+
+        binding.detailTitle.setText("Cargando incidente...");
+        binding.detailDescription.setText("");
+
+        binding.detailSolicitante.setText("—");
+        binding.detailTecnico.setText("—");
+        binding.detailCategoria.setText("—");
+        binding.detailSucursal.setText("—");
+
+        binding.detailFecha.setText("");
+
+        binding.detailPriority.setText("");
+        binding.detailStatus.setText("");
+
+        binding.detailSla.setText("");
+        binding.detailSla.setVisibility(View.GONE);
+
+        binding.detailActivoCard.setVisibility(View.GONE);
+        binding.detailFotosCard.setVisibility(View.GONE);
+
+        binding.layoutAdminSection.setVisibility(View.GONE);
+        binding.layoutTecnicoAcciones.setVisibility(View.GONE);
+        binding.btnComoLlegar.setVisibility(View.GONE);
+
+        binding.detailHistorialContainer.removeAllViews();
+    }
+
+
+    private void cargarResumenLocal(int idIncidente) {
+
+        String usuario = sharedPref.getString(
+                "USER_NAME", ""
+        ).trim();
+
+        if (usuario.isEmpty()) return;
+
+        Context contexto =
+                requireContext().getApplicationContext();
+
+        historialExecutor.execute(() -> {
+
+            try {
+
+                List<IncidenteEntity> guardados =
+                        AppDatabase.getInstance(contexto)
+                                .incidenteDao()
+                                .getIncidentesPorUsuario(usuario);
+
+                IncidenteEntity encontrado = null;
+
+                for (IncidenteEntity item : guardados) {
+
+                    if (item.id == idIncidente) {
+                        encontrado = item;
+                        break;
+                    }
+                }
+
+                IncidenteEntity resultado = encontrado;
+
+                historialHandler.post(() -> {
+
+                    if (!isAdded() || binding == null) return;
+
+                    if (idIncidenteActual != idIncidente) return;
+
+                    if (detalleServidorCargado) return;
+
+                    if (!usuario.equals(
+                            sharedPref.getString("USER_NAME", "").trim()
+                    )) return;
+
+                    if (resultado != null) {
+
+                        resumenLocalDisponible = true;
+                        mostrarResumenLocal(resultado);
+                    }
+
+                });
+
+            } catch (Exception e) {
+
+                Log.e(
+                        "INCIDENTE_ROOM",
+                        "Error recuperando incidente", e
+                );
+            }
+        });
+    }
+
+
+    // Mostrar solamente información disponible en Room
+    private void mostrarResumenLocal(IncidenteEntity incidente) {
+
+        binding.detailCode.setText(
+                String.format(
+                        Locale.getDefault(),
+                        "INC-%03d",
+                        incidente.id
+                )
+        );
+
+        binding.detailSubtitle.setText(
+                "Datos guardados en este dispositivo"
+        );
+
+        binding.detailTitle.setText(
+                valorSeguro(incidente.titulo, "Sin título")
+        );
+
+        binding.detailDescription.setText(
+                valorSeguro(incidente.descripcion, "Sin descripción")
+        );
+
+        binding.detailSolicitante.setText(
+                valorSeguro(incidente.solicitante, "Sin información")
+        );
+
+        binding.detailTecnico.setText(
+                valorSeguro(incidente.tecnico, "Sin asignar")
+        );
+
+        binding.detailCategoria.setText(
+                valorSeguro(incidente.categoria, "Sin categoría")
+        );
+
+        binding.detailSucursal.setText(
+                valorSeguro(incidente.sucursal, "Sin sucursal")
+        );
+
+        binding.detailFecha.setText(
+                formatearFechaCliente(incidente.fecha_registro)
+        );
+
+        String prioridad = valorSeguro(
+                incidente.prioridad, "Media"
+        );
+
+        String estado = valorSeguro(
+                incidente.estado, "Abierto"
+        );
+
+        binding.detailPriority.setText(prioridad);
+        binding.detailStatus.setText(estado);
+
+        aplicarChipPrioridad(binding.detailPriority, prioridad);
+        aplicarChipEstado(binding.detailStatus, estado);
+
+        // SLA calculado con los datos guardados
+        long fecha = SlaHelper.parsearFecha(
+                incidente.fecha_registro
+        );
+
+        if (fecha > 0) {
+
+            long ahora = System.currentTimeMillis();
+
+            int sla = SlaHelper.calcularSla(
+                    prioridad,
+                    estado,
+                    fecha,
+                    ahora
+            );
+
+            binding.detailSla.setText(
+                    SlaHelper.textoSla(
+                            sla,
+                            prioridad,
+                            fecha,
+                            ahora
+                    )
+            );
+
+            binding.detailSla.setTextColor(
+                    SlaHelper.colorSla(sla)
+            );
+
+            binding.detailSla.setVisibility(View.VISIBLE);
+        }
+
+        // Sin conexión no mostramos acciones remotas
+        binding.layoutAdminSection.setVisibility(View.GONE);
+        binding.layoutTecnicoAcciones.setVisibility(View.GONE);
+        binding.btnComoLlegar.setVisibility(View.GONE);
+    }
+
+
+    private void guardarActivoLocal(
+            int idIncidente,
+            RptaDetalleIncidente.Incidente incidente
+    ) {
+
+        if (incidente == null) return;
+
+        int idUsuario = sharedPref.getInt("USER_ID", -1);
+
+        if (idUsuario <= 0) return;
+
+        String usuarioCache = String.valueOf(idUsuario);
+
+        Context contexto =
+                requireContext().getApplicationContext();
+
+        ActivoIncidenteEntity activo = null;
+
+        if (incidente.id_activo != null
+                && incidente.id_activo > 0) {
+
+            activo = new ActivoIncidenteEntity();
+
+            activo.id_incidente = idIncidente;
+            activo.id_usuario_cache = usuarioCache;
+            activo.id_activo = incidente.id_activo;
+
+            activo.nombre = incidente.activo_nombre;
+            activo.codigo_qr = incidente.activo_codigo_qr;
+            activo.tipo = incidente.activo_tipo;
+            activo.estado = incidente.activo_estado;
+        }
+
+        ActivoIncidenteEntity activoFinal = activo;
+
+        historialExecutor.execute(() -> {
+
+            try {
+
+                if (sharedPref.getInt("USER_ID", -1) != idUsuario) {
+                    return;
+                }
+
+                AppDatabase db =
+                        AppDatabase.getInstance(contexto);
+
+                if (activoFinal != null) {
+
+                    db.activoIncidenteDao().guardar(activoFinal);
+
+                    Log.d(
+                            "ACTIVO_ROOM",
+                            "Activo guardado para INC-" + idIncidente
+                    );
+
+                } else {
+
+                    // Si el incidente ya no tiene activo,
+                    // eliminar la asociación anterior.
+                    db.activoIncidenteDao().eliminar(
+                            idIncidente,
+                            usuarioCache
+                    );
+                }
+
+            } catch (Exception e) {
+
+                Log.e(
+                        "ACTIVO_ROOM",
+                        "Error guardando activo",
+                        e
+                );
+            }
+        });
+    }
+
+
+
+    private void cargarActivoLocal(int idIncidente) {
+
+        int idUsuario = sharedPref.getInt("USER_ID", -1);
+
+        if (idUsuario <= 0) return;
+
+        String usuarioCache = String.valueOf(idUsuario);
+
+        Context contexto =
+                requireContext().getApplicationContext();
+
+        historialExecutor.execute(() -> {
+
+            try {
+
+                ActivoIncidenteEntity activo =
+                        AppDatabase.getInstance(contexto)
+                                .activoIncidenteDao()
+                                .obtener(
+                                        idIncidente,
+                                        usuarioCache
+                                );
+
+                historialHandler.post(() -> {
+
+                    if (!isAdded() || binding == null) return;
+
+                    if (idIncidenteActual != idIncidente) return;
+
+                    if (sharedPref.getInt("USER_ID", -1) != idUsuario) {
+                        return;
+                    }
+
+                    // No sobrescribir la respuesta actual de Flask
+                    if (detalleServidorCargado) return;
+
+                    if (activo == null) {
+
+                        binding.detailActivoCard.setVisibility(
+                                View.GONE
+                        );
+
+                        return;
+                    }
+
+                    // Mostrar activo guardado
+                    binding.detailActivoCard.setVisibility(
+                            View.VISIBLE
+                    );
+
+                    binding.detailActivoNombre.setText(
+                            valorSeguro(
+                                    activo.nombre,
+                                    "Nombre no disponible"
+                            )
+                    );
+
+                    binding.detailActivoCodigoQr.setText(
+                            valorSeguro(
+                                    activo.codigo_qr,
+                                    "Sin código QR"
+                            )
+                    );
+
+                    binding.detailActivoTipo.setText(
+                            valorSeguro(
+                                    activo.tipo,
+                                    "Sin tipo"
+                            )
+                    );
+
+                    binding.detailActivoEstado.setText(
+                            valorSeguro(
+                                    activo.estado,
+                                    "Sin estado"
+                            )
+                    );
+
+                });
+
+            } catch (Exception e) {
+
+                Log.e(
+                        "ACTIVO_ROOM",
+                        "Error recuperando activo",
+                        e
+                );
+            }
+        });
+    }
+
+
 }
