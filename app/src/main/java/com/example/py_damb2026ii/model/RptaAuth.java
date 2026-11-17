@@ -18,6 +18,10 @@ public class RptaAuth {
         public String getRol() { return rol; }
         public int getIdSucursal() { return id_sucursal; }
         public String getSucursal() { return sucursal; }
+
+        public int getId() {
+            return id;
+        }
     }
 
     public String getAccess_token() { return access_token; }

@@ -168,6 +168,7 @@ public class LoginActivity extends AppCompatActivity {
                             .putString("USER_NAME", r.getNombreVisible(usuario));
 
                     if (r.getUser() != null) {
+                        editor.putInt("USER_ID", r.getUser().getId());
                         editor.putInt("USER_ID_SUCURSAL", r.getUser().getIdSucursal());
                         if (r.getUser().getSucursal() != null) {
                             editor.putString("USER_SUCURSAL_NOMBRE", r.getUser().getSucursal());

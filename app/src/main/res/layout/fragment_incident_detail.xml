@@ -222,6 +222,16 @@
                     android:textColor="#7A92A3"
                     android:textSize="11sp" />
 
+                <TextView
+                    android:id="@+id/detail_sla"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="SLA: quedan 3 h 20 min"
+                    android:textColor="#2E7D32"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -320,6 +330,17 @@
             </LinearLayout>
 
         </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_como_llegar"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="12dp"
+            android:text="Cómo llegar"
+            android:textColor="@android:color/white"
+            android:visibility="gone"
+            app:backgroundTint="#4D88B3"
+            app:cornerRadius="26dp" />
 
 
         <!-- TARJETA DE FOTOGRAFÍAS -->
@@ -509,27 +530,53 @@
             app:cornerRadius="26dp" />
 
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btn_cambiar_estado"
-            android:layout_width="match_parent"
-            android:layout_height="52dp"
-            android:layout_marginTop="18dp"
-            android:text="Cambiar estado"
-            android:visibility="gone"
-            app:backgroundTint="#4D88B3"
-            app:cornerRadius="26dp"
-            android:textColor="@android:color/white" />
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btn_verificar_equipo"
+        <!-- ACCIONES DEL TÉCNICO -->
+        <LinearLayout
+            android:id="@+id/layout_tecnico_acciones"
             android:layout_width="match_parent"
-            android:layout_height="52dp"
-            android:layout_marginTop="12dp"
-            android:text="Verificar equipo"
-            android:visibility="gone"
-            app:backgroundTint="?attr/colorPrimary"
-            app:cornerRadius="26dp"
-            android:textColor="@android:color/white" />
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:visibility="gone">
+
+            <!-- CAMBIAR ESTADO -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_cambiar_estado"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:layout_marginEnd="6dp"
+                android:text="Cambiar estado"
+                android:textAllCaps="false"
+                android:textSize="12sp"
+                android:textColor="@android:color/white"
+                android:visibility="gone"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                app:backgroundTint="@color/colorPrimary"
+                app:cornerRadius="24dp" />
+
+            <!-- VERIFICAR EQUIPO -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_verificar_equipo"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:layout_marginStart="6dp"
+                android:text="Verificar equipo"
+                android:textAllCaps="false"
+                android:textSize="12sp"
+                android:textColor="@android:color/white"
+                android:visibility="gone"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                app:backgroundTint="@color/colorPrimaryDark"
+                app:cornerRadius="24dp" />
+
+        </LinearLayout>
+
 
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>

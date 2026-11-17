@@ -21,6 +21,7 @@ import java.util.Locale;
 import java.util.TimeZone;
 import java.util.List;
 import java.util.ArrayList;
+import com.example.py_damb2026ii.util.SlaHelper;
 
 public class IncidentCardRecyclerViewAdapter extends RecyclerView.Adapter<IncidentCardViewHolder> {
 
@@ -62,6 +63,7 @@ public class IncidentCardRecyclerViewAdapter extends RecyclerView.Adapter<Incide
             holder.incidentSolicitante.setText("Pendiente de sincronizar");
             holder.incidentPriorityChip.setText(valorSeguro(incident.prioridad, "Media"));
             holder.incidentStatusChip.setText(valorSeguro(incident.estado, "Pendiente de sincronización"));
+            holder.incidentSla.setVisibility(View.GONE);
 
             holder.incidentTitle.setTypeface(Typeface.DEFAULT_BOLD);
 
@@ -90,10 +92,12 @@ public class IncidentCardRecyclerViewAdapter extends RecyclerView.Adapter<Incide
             holder.incidentPriorityChip.setText(valorSeguro(incident.prioridad, "Media"));
             holder.incidentStatusChip.setText(valorSeguro(incident.estado, "Abierto"));
 
+
             holder.incidentTitle.setTypeface(Typeface.DEFAULT_BOLD);
 
             aplicarChipPrioridad(holder.incidentPriorityChip, incident.prioridad);
             aplicarChipEstado(holder.incidentStatusChip, incident.estado);
+            aplicarSla(holder, incident);
 
             holder.itemView.setOnClickListener(v -> {
                 Bundle args = new Bundle();
@@ -186,5 +190,46 @@ public class IncidentCardRecyclerViewAdapter extends RecyclerView.Adapter<Incide
         } catch (Exception e) {
             return fechaApi;
         }
+    }
+
+    private void aplicarSla(
+            IncidentCardViewHolder holder,
+            IncidentEntry incident
+    ) {
+
+        long fechaRegistro = SlaHelper.parsearFecha(
+                incident.fecha_registro
+        );
+
+        if (fechaRegistro <= 0) {
+            holder.incidentSla.setText("SLA: fecha no disponible");
+            holder.incidentSla.setTextColor(SlaHelper.COLOR_GRIS);
+            holder.incidentSla.setVisibility(View.VISIBLE);
+            return;
+        }
+
+        long ahora = System.currentTimeMillis();
+
+        int estadoSla = SlaHelper.calcularSla(
+                incident.prioridad,
+                incident.estado,
+                fechaRegistro,
+                ahora
+        );
+
+        holder.incidentSla.setText(
+                SlaHelper.textoSla(
+                        estadoSla,
+                        incident.prioridad,
+                        fechaRegistro,
+                        ahora
+                )
+        );
+
+        holder.incidentSla.setTextColor(
+                SlaHelper.colorSla(estadoSla)
+        );
+
+        holder.incidentSla.setVisibility(View.VISIBLE);
     }
 }

@@ -351,6 +351,11 @@ public class MainActivity extends AppCompatActivity {
             com.google.firebase.messaging.FirebaseMessaging.getInstance().deleteToken();
         } catch (Exception ignored) {}
 
+        SesionHelper.borrarHistorialCache(
+                this,
+                prefs.getInt("USER_ID", -1)
+        );
+
         if (prefs != null) {
             prefs.edit().clear().apply();
         } else {

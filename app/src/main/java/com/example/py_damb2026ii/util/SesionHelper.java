@@ -50,6 +50,11 @@ public class SesionHelper {
             } catch (Exception ignored) {}
         });
 
+        borrarHistorialCache(
+                ctx,
+                prefs.getInt("USER_ID", -1)
+        );
+
         // 1. Borrar SharedPreferences "USAT_SP"
         prefs.edit().clear().apply();
 
@@ -84,4 +89,39 @@ public class SesionHelper {
             });
         } catch (Exception ignored) {}
     }
+
+
+
+    public static void borrarHistorialCache(
+            Context context,
+            int idUsuario
+    ) {
+
+        if (idUsuario <= 0) return;
+
+        Context appContext = context.getApplicationContext();
+
+        new Thread(() -> {
+
+            try {
+
+                com.example.py_damb2026ii.local.AppDatabase
+                        .getInstance(appContext)
+                        .historialDao()
+                        .deleteByUsuario(
+                                String.valueOf(idUsuario)
+                        );
+
+            } catch (Exception e) {
+
+                android.util.Log.e(
+                        "HISTORIAL_ROOM",
+                        "Error limpiando caché",
+                        e
+                );
+            }
+
+        }).start();
+    }
+
 }

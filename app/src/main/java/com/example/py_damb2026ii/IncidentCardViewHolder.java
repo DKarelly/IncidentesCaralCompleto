@@ -15,6 +15,7 @@ public class IncidentCardViewHolder extends RecyclerView.ViewHolder {
     public TextView incidentTecnico;
     public TextView incidentSolicitante;
     public TextView incidentStatusChip;
+    public TextView incidentSla;
 
     public IncidentCardViewHolder(@NonNull View itemView) {
         super(itemView);
@@ -26,5 +27,6 @@ public class IncidentCardViewHolder extends RecyclerView.ViewHolder {
         incidentTecnico = itemView.findViewById(R.id.incident_tecnico);
         incidentSolicitante = itemView.findViewById(R.id.incident_solicitante);
         incidentStatusChip = itemView.findViewById(R.id.incident_status_chip);
+        incidentSla = itemView.findViewById(R.id.incident_sla);
     }
 }

@@ -41,6 +41,10 @@ public class RptaDetalleIncidente {
         public String prioridad;
         public String estado;
         public String sucursal;
+        public String sucursal_direccion;
+        public Double sucursal_latitud;
+        public Double sucursal_longitud;
+
         public String solicitante;
         public String tecnico;
         public String fecha_registro;
