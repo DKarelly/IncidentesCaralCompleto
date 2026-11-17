@@ -66,6 +66,7 @@ public class IncidentDetailFragment extends Fragment {
     private int idIncidenteActual = -1;
     private String estadoActual = "";
     private int selectedTecnicoId = -1;
+    private int tecnicoOriginalId = -1;
     private Integer idActivoIncidenteActual = null;
     private boolean tecnicosExpandido = false;
     private String prioridadSeleccionada = "Media";
@@ -92,6 +93,7 @@ public class IncidentDetailFragment extends Fragment {
         binding.btnCambiarEstado.setOnClickListener(v -> mostrarDialogoCambioEstado());
         binding.btnGuardarCambios.setOnClickListener(v -> guardarCambiosAdmin());
         binding.btnCerrarIncidente.setOnClickListener(v -> cerrarIncidenteAdmin());
+        binding.btnReabrirIncidente.setOnClickListener(v -> reabrirIncidenteAdmin());
 
         binding.btnVerificarEquipo.setOnClickListener(v -> {
             QrHelper.escanearQr(requireContext(), new QrHelper.OnQrScannedListener() {
@@ -203,24 +205,94 @@ public class IncidentDetailFragment extends Fragment {
         actualizarBotonesPrioridad();
 
         selectedTecnicoId = incidente.id_tecnico != null ? incidente.id_tecnico : -1;
+        tecnicoOriginalId = selectedTecnicoId;
         idActivoIncidenteActual = incidente.id_activo;
 
+// Mostrar información del activo asociado
+        if (incidente.id_activo != null) {
+
+            binding.detailActivoCard.setVisibility(View.VISIBLE);
+
+            binding.detailActivoNombre.setText(
+                    valorSeguro(incidente.activo_nombre, "Nombre no disponible")
+            );
+
+            binding.detailActivoCodigoQr.setText(
+                    valorSeguro(incidente.activo_codigo_qr, "Sin código QR")
+            );
+
+            binding.detailActivoTipo.setText(
+                    valorSeguro(incidente.activo_tipo, "Sin tipo")
+            );
+
+            binding.detailActivoEstado.setText(
+                    valorSeguro(incidente.activo_estado, "Sin estado")
+            );
+
+        } else {
+
+            binding.detailActivoCard.setVisibility(View.GONE);
+
+        }
+
+
         String rol = sharedPref.getString("USER_ROLE", "");
+
 
 
         if ("Administrador".equalsIgnoreCase(rol)) {
 
             binding.detailSubtitle.setVisibility(View.GONE);
+
+            boolean resuelto =
+                    "Resuelto".equalsIgnoreCase(estadoActual);
+
+            boolean cerrado =
+                    "Cerrado".equalsIgnoreCase(estadoActual);
+
+            boolean puedeEditar = !incidenteFinalizado();
+
+            // La sección administrativa permanece disponible
+            binding.layoutAdminSection.setVisibility(View.VISIBLE);
+
+            // Opciones de edición
+            binding.adminTecnicosTitle.setVisibility(
+                    puedeEditar ? View.VISIBLE : View.GONE
+            );
+
+            binding.adminTecnicosContainer.setVisibility(
+                    puedeEditar ? View.VISIBLE : View.GONE
+            );
+
+            binding.adminPrioridadTitle.setVisibility(
+                    puedeEditar ? View.VISIBLE : View.GONE
+            );
+
+            binding.adminPrioridadContainer.setVisibility(
+                    puedeEditar ? View.VISIBLE : View.GONE
+            );
+
+            binding.btnGuardarCambios.setVisibility(
+                    puedeEditar ? View.VISIBLE : View.GONE
+            );
+
+            // Cerrar: disponible mientras no esté cerrado
+            binding.btnCerrarIncidente.setVisibility(
+                    cerrado ? View.GONE : View.VISIBLE
+            );
+
+            binding.btnCerrarIncidente.setText("Cerrar incidente");
+
+            // Reabrir: disponible para Resuelto y Cerrado
+            binding.btnReabrirIncidente.setVisibility(
+                    (resuelto || cerrado) ? View.VISIBLE : View.GONE
+            );
+
             binding.btnCambiarEstado.setVisibility(View.GONE);
             binding.btnVerificarEquipo.setVisibility(View.GONE);
 
-            if (incidenteFinalizado()) {
-                binding.layoutAdminSection.setVisibility(View.GONE);
-            } else {
-                binding.layoutAdminSection.setVisibility(View.VISIBLE);
-            }
-
         } else if ("Técnico".equalsIgnoreCase(rol)) {
+
             binding.detailSubtitle.setText("Técnico · gestión en campo");
             binding.layoutAdminSection.setVisibility(View.GONE);
 
@@ -231,12 +303,16 @@ public class IncidentDetailFragment extends Fragment {
             binding.btnCambiarEstado.setVisibility(
                     puedeCambiar ? View.VISIBLE : View.GONE
             );
+
             binding.btnVerificarEquipo.setVisibility(View.VISIBLE);
+
         } else {
+
             binding.detailSubtitle.setText("Solicitante · solo lectura");
             binding.layoutAdminSection.setVisibility(View.GONE);
             binding.btnCambiarEstado.setVisibility(View.GONE);
             binding.btnVerificarEquipo.setVisibility(View.GONE);
+
         }
         // SEGUIMIENTO GPS DEL TÉCNICO
 
@@ -719,6 +795,7 @@ public class IncidentDetailFragment extends Fragment {
     }
 
 
+
     private void guardarCambiosAdmin() {
 
         if (incidenteFinalizado()) {
@@ -730,43 +807,246 @@ public class IncidentDetailFragment extends Fragment {
             return;
         }
 
-        if (selectedTecnicoId <= 0) {
-            Snackbar.make(binding.getRoot(),
-                    "Selecciona un técnico",
-                    Snackbar.LENGTH_LONG).show();
-            return;
-        }
+        boolean cambioPrioridad =
+                !prioridadSeleccionada.equalsIgnoreCase(prioridadOriginal);
 
-        if (!prioridadSeleccionada.equalsIgnoreCase(prioridadOriginal)) {
-            Snackbar.make(binding.getRoot(),
-                    "La prioridad ya quedó lista visualmente, pero para guardarla en BD falta un endpoint en Flask.",
-                    Snackbar.LENGTH_LONG).show();
-        }
+        boolean cambioTecnico =
+                selectedTecnicoId > 0
+                        && selectedTecnicoId != tecnicoOriginalId;
 
-        asignarTecnico(selectedTecnicoId);
-    }
-
-    private void cerrarIncidenteAdmin() {
-
-        if (incidenteFinalizado()) {
+        // Verificar si hay cambios
+        if (!cambioPrioridad && !cambioTecnico) {
             Snackbar.make(
                     binding.getRoot(),
-                    "Este incidente ya está finalizado y no admite modificaciones.",
-                    Snackbar.LENGTH_LONG
+                    "No hay cambios por guardar.",
+                    Snackbar.LENGTH_SHORT
             ).show();
             return;
         }
 
-        if ("Resuelto".equalsIgnoreCase(estadoActual) || "Cerrado".equalsIgnoreCase(estadoActual)) {
-            Snackbar.make(binding.getRoot(),
-                    "El incidente ya está cerrado",
-                    Snackbar.LENGTH_LONG).show();
+        // Guardar prioridad primero
+        if (cambioPrioridad) {
+            guardarPrioridadAdmin(cambioTecnico);
+        }
+        // Si solo cambió el técnico
+        else if (cambioTecnico) {
+            asignarTecnico(selectedTecnicoId);
+        }
+    }
+
+
+    private void guardarPrioridadAdmin(boolean asignarTecnicoDespues) {
+
+        Retrofit retrofit = new Retrofit.Builder()
+                .baseUrl(getString(R.string.dominioWS))
+                .addConverterFactory(GsonConverterFactory.create())
+                .build();
+
+        JCPyAnyApi api = retrofit.create(JCPyAnyApi.class);
+
+        String token = sharedPref.getString("TOKEN_JWT", "");
+
+        Map<String, String> datos = new HashMap<>();
+        datos.put("prioridad", prioridadSeleccionada);
+
+        Call<RptaInsertarIncidente> call =
+                api.cambiarPrioridadIncidente(
+                        "JWT " + token,
+                        idIncidenteActual,
+                        datos
+                );
+
+        binding.btnGuardarCambios.setEnabled(false);
+
+        call.enqueue(new Callback<RptaInsertarIncidente>() {
+
+            @Override
+            public void onResponse(
+                    @NonNull Call<RptaInsertarIncidente> call,
+                    @NonNull Response<RptaInsertarIncidente> response) {
+
+                if (!isAdded() || binding == null) return;
+
+                if (response.code() == 401) {
+                    com.example.py_damb2026ii.util.SesionHelper
+                            .cerrarSesionPorVencimiento(requireContext());
+                    return;
+                }
+
+                RptaInsertarIncidente rpta = response.body();
+
+                if (response.isSuccessful()
+                        && rpta != null
+                        && rpta.getCode() == 1) {
+
+                    // Actualizar prioridad original
+                    prioridadOriginal = prioridadSeleccionada;
+
+                    binding.detailPriority.setText(prioridadSeleccionada);
+                    aplicarChipPrioridad(
+                            binding.detailPriority,
+                            prioridadSeleccionada
+                    );
+
+                    // Si también cambió el técnico, asignarlo después
+                    if (asignarTecnicoDespues) {
+
+                        asignarTecnico(selectedTecnicoId);
+
+                    } else {
+
+                        android.widget.Toast.makeText(
+                                requireContext(),
+                                "Prioridad actualizada correctamente",
+                                android.widget.Toast.LENGTH_SHORT
+                        ).show();
+
+                        androidx.navigation.NavController navController =
+                                Navigation.findNavController(binding.getRoot());
+
+                        if (!navController.popBackStack(
+                                R.id.IncidentListFragment, false)) {
+
+                            navController.navigate(R.id.IncidentListFragment);
+                        }
+                    }
+
+                } else {
+
+                    binding.btnGuardarCambios.setEnabled(true);
+
+                    String mensaje = rpta != null
+                            ? rpta.getMsge()
+                            : "Error HTTP: " + response.code();
+
+                    Snackbar.make(
+                            binding.getRoot(),
+                            valorSeguro(mensaje, "No se pudo actualizar la prioridad"),
+                            Snackbar.LENGTH_LONG
+                    ).show();
+                }
+            }
+
+            @Override
+            public void onFailure(
+                    @NonNull Call<RptaInsertarIncidente> call,
+                    @NonNull Throwable throwable) {
+
+                if (!isAdded() || binding == null) return;
+
+                binding.btnGuardarCambios.setEnabled(true);
+
+                Snackbar.make(
+                        binding.getRoot(),
+                        "Error de conexión: " + throwable.getMessage(),
+                        Snackbar.LENGTH_LONG
+                ).show();
+            }
+        });
+    }
+
+
+
+    private void cerrarIncidenteAdmin() {
+
+        if ("Cerrado".equalsIgnoreCase(estadoActual)) {
+
+            Snackbar.make(
+                    binding.getRoot(),
+                    "El incidente ya está cerrado.",
+                    Snackbar.LENGTH_LONG
+            ).show();
+
             return;
         }
 
-        enviarCambioEstadoDirecto("Resuelto", "Incidente cerrado por administrador");
+        mostrarDialogoCambioEstadoAdmin("Cerrado");
     }
 
+
+    private void reabrirIncidenteAdmin() {
+
+        if (!"Resuelto".equalsIgnoreCase(estadoActual)
+                && !"Cerrado".equalsIgnoreCase(estadoActual)) {
+
+            Snackbar.make(
+                    binding.getRoot(),
+                    "El incidente no necesita ser reabierto.",
+                    Snackbar.LENGTH_LONG
+            ).show();
+
+            return;
+        }
+
+        mostrarDialogoCambioEstadoAdmin("Abierto");
+    }
+
+
+    private void mostrarDialogoCambioEstadoAdmin(String nuevoEstado) {
+
+        boolean esCierre = "Cerrado".equalsIgnoreCase(nuevoEstado);
+
+        String titulo = esCierre
+                ? "Cerrar incidente"
+                : "Reabrir incidente";
+
+        EditText inputComentario = new EditText(requireContext());
+
+        inputComentario.setHint(
+                esCierre
+                        ? "Motivo del cierre"
+                        : "Motivo de la reapertura"
+        );
+
+        inputComentario.setMinLines(3);
+
+        inputComentario.setInputType(
+                InputType.TYPE_CLASS_TEXT |
+                        InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        );
+
+        LinearLayout contenedor = new LinearLayout(requireContext());
+
+        contenedor.setOrientation(LinearLayout.VERTICAL);
+        contenedor.setPadding(dp(24), dp(8), dp(24), dp(8));
+
+        contenedor.addView(inputComentario);
+
+        AlertDialog dialogo = new AlertDialog.Builder(requireContext())
+                .setTitle(titulo)
+                .setView(contenedor)
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Confirmar", null)
+                .create();
+
+        dialogo.setOnShowListener(d ->
+                dialogo.getButton(AlertDialog.BUTTON_POSITIVE)
+                        .setOnClickListener(v -> {
+
+                            String comentario = inputComentario
+                                    .getText()
+                                    .toString()
+                                    .trim();
+
+                            if (comentario.isEmpty()) {
+
+                                inputComentario.setError(
+                                        "El comentario es obligatorio"
+                                );
+
+                                return;
+                            }
+
+                            enviarCambioEstado(
+                                    nuevoEstado,
+                                    comentario,
+                                    dialogo
+                            );
+                        })
+        );
+
+        dialogo.show();
+    }
     private void mostrarDialogoCambioEstado() {
         String nuevoEstado;
 

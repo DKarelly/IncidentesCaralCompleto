@@ -82,17 +82,31 @@
                 android:textColorHint="@color/textSecondary"
                 android:inputType="text" />
         </LinearLayout>
+
+        <!-- FILTRO POR ESTADO -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="22dp"
+            android:layout_marginTop="14dp"
+            android:text="ESTADO"
+            android:textColor="@color/textSecondary"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
         <HorizontalScrollView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="13dp"
+            android:layout_marginTop="6dp"
             android:scrollbars="none">
+
             <LinearLayout
-                android:orientation="horizontal"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:orientation="horizontal"
                 android:paddingStart="22dp"
                 android:paddingEnd="22dp">
+
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_filter_todos"
                     style="@style/Widget.MaterialComponents.Button.OutlinedButton"
@@ -101,6 +115,7 @@
                     android:text="Todos"
                     android:textAllCaps="false"
                     app:cornerRadius="14dp" />
+
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_filter_abierto"
                     style="@style/Widget.MaterialComponents.Button.OutlinedButton"
@@ -110,6 +125,7 @@
                     android:text="Abierto"
                     android:textAllCaps="false"
                     app:cornerRadius="14dp" />
+
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_filter_proceso"
                     style="@style/Widget.MaterialComponents.Button.OutlinedButton"
@@ -119,6 +135,7 @@
                     android:text="En proceso"
                     android:textAllCaps="false"
                     app:cornerRadius="14dp" />
+
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_filter_resuelto"
                     style="@style/Widget.MaterialComponents.Button.OutlinedButton"
@@ -128,8 +145,86 @@
                     android:text="Resuelto"
                     android:textAllCaps="false"
                     app:cornerRadius="14dp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_filter_cerrado"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:layout_marginStart="5dp"
+                    android:text="Cerrado"
+                    android:textAllCaps="false"
+                    app:cornerRadius="14dp" />
+
             </LinearLayout>
         </HorizontalScrollView>
+
+        <!-- FILTRO POR PRIORIDAD -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="22dp"
+            android:layout_marginTop="10dp"
+            android:text="PRIORIDAD"
+            android:textColor="@color/textSecondary"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <HorizontalScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:paddingStart="22dp"
+                android:paddingEnd="22dp">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_priority_todas"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:text="Todas"
+                    android:textAllCaps="false"
+                    app:cornerRadius="14dp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_priority_alta"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:layout_marginStart="5dp"
+                    android:text="Alta"
+                    android:textAllCaps="false"
+                    app:cornerRadius="14dp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_priority_media"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:layout_marginStart="5dp"
+                    android:text="Media"
+                    android:textAllCaps="false"
+                    app:cornerRadius="14dp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_priority_baja"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:layout_marginStart="5dp"
+                    android:text="Baja"
+                    android:textAllCaps="false"
+                    app:cornerRadius="14dp" />
+
+            </LinearLayout>
+        </HorizontalScrollView>
+
         <TextView
             android:id="@+id/list_message"
             android:layout_width="match_parent"

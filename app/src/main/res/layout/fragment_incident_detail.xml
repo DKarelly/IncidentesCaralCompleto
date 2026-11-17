@@ -225,6 +225,103 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
+        <!-- TARJETA DEL ACTIVO ASOCIADO -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/detail_activo_card"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:visibility="gone"
+            app:cardBackgroundColor="@android:color/white"
+            app:cardCornerRadius="22dp"
+            app:cardElevation="1dp"
+            app:strokeColor="#D9E6EE"
+            app:strokeWidth="1dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="18dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Activo asociado"
+                    android:textColor="#1B3145"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:text="Nombre del equipo"
+                    android:textColor="#7A92A3"
+                    android:textSize="11sp" />
+
+                <TextView
+                    android:id="@+id/detail_activo_nombre"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:textColor="#1B3145"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:text="Código QR"
+                    android:textColor="#7A92A3"
+                    android:textSize="11sp" />
+
+                <TextView
+                    android:id="@+id/detail_activo_codigo_qr"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:textColor="#355065"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:text="Tipo de equipo"
+                    android:textColor="#7A92A3"
+                    android:textSize="11sp" />
+
+                <TextView
+                    android:id="@+id/detail_activo_tipo"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:textColor="#355065"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:text="Estado del equipo"
+                    android:textColor="#7A92A3"
+                    android:textSize="11sp" />
+
+                <TextView
+                    android:id="@+id/detail_activo_estado"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:textColor="#355065"
+                    android:textSize="13sp" />
+
+            </LinearLayout>
+
+        </com.google.android.material.card.MaterialCardView>
+
+
         <!-- TARJETA DE FOTOGRAFÍAS -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/detail_fotos_card"
@@ -309,6 +406,7 @@
             android:visibility="gone">
 
             <TextView
+                android:id="@+id/admin_tecnicos_title"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="ASIGNAR TÉCNICO"
@@ -324,6 +422,7 @@
                 android:orientation="vertical" />
 
             <TextView
+                android:id="@+id/admin_prioridad_title"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
@@ -333,6 +432,7 @@
                 android:textStyle="bold" />
 
             <LinearLayout
+                android:id="@+id/admin_prioridad_container"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
@@ -396,6 +496,18 @@
             </LinearLayout>
 
         </LinearLayout>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_reabrir_incidente"
+            android:layout_width="match_parent"
+            android:layout_height="52dp"
+            android:layout_marginTop="10dp"
+            android:text="Reabrir incidente"
+            android:textColor="@android:color/white"
+            android:visibility="gone"
+            app:backgroundTint="#4D88B3"
+            app:cornerRadius="26dp" />
+
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btn_cambiar_estado"

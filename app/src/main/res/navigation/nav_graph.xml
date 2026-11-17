@@ -106,6 +106,14 @@
         android:label="Mapa de empresas"
         tools:layout="@layout/fragment_map" />
 
+
+    <fragment
+        android:id="@+id/AlertsFragment"
+        android:name="com.example.py_damb2026ii.AlertsFragment"
+        android:label="Alertas"
+        tools:layout="@layout/fragment_alerts" />
+
+
     <fragment
         android:id="@+id/FirstFragment"
         android:name="com.example.py_damb2026ii.FirstFragment"

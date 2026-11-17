@@ -35,6 +35,10 @@ import retrofit2.http.Multipart;
 import retrofit2.http.Part;
 import retrofit2.http.PartMap;
 import com.example.py_damb2026ii.model.RptaObtenerUbicacionesTecnicos;
+import com.example.py_damb2026ii.model.RptaObtenerNotificaciones;
+import com.example.py_damb2026ii.model.RptaContadorNotificaciones;
+import com.example.py_damb2026ii.model.RptaEstadisticasAdministrador;
+import retrofit2.http.Query;
 
 public interface JCPyAnyApi {
 
@@ -92,6 +96,15 @@ public interface JCPyAnyApi {
                                                @Path("p_id") int idIncidente,
                                                @Body java.util.Map<String, Integer> body);
 
+
+    @PUT("api_cambiarPrioridadIncidente/{p_id}")
+    Call<RptaInsertarIncidente> cambiarPrioridadIncidente(
+            @Header("Authorization") String authorization,
+            @Path("p_id") int idIncidente,
+            @Body Map<String, String> body
+    );
+
+
     @PUT("api_cambiarEstadoIncidente/{p_id}")
     Call<RptaInsertarIncidente> cambiarEstadoIncidente(@Header("Authorization") String authorization,
                                                        @Path("p_id") int idIncidente,
@@ -139,6 +152,37 @@ public interface JCPyAnyApi {
             @Body RequInsertarUsuario usuario
     );
 
+
+    // =====================================================
+    // SISTEMA DE ALERTAS
+    // =====================================================
+
+    // Obtener todas las notificaciones personales
+    @GET("api_obtenerNotificaciones")
+    Call<RptaObtenerNotificaciones> obtenerNotificaciones(
+            @Header("Authorization") String authorization
+    );
+
+    // Obtener contador de notificaciones pendientes
+    @GET("api_contarNotificacionesPendientes")
+    Call<RptaContadorNotificaciones> contarNotificacionesPendientes(
+            @Header("Authorization") String authorization
+    );
+
+    // Marcar una notificacion como leida
+    @PUT("api_marcarNotificacionLeida/{p_id}")
+    Call<RptaInsertarIncidente> marcarNotificacionLeida(
+            @Header("Authorization") String authorization,
+            @Path("p_id") int idNotificacion
+    );
+
+    // Marcar todas las notificaciones como leidas
+    @PUT("api_marcarNotificacionesLeidas")
+    Call<RptaInsertarIncidente> marcarTodasNotificacionesLeidas(
+            @Header("Authorization") String authorization
+    );
+
+
     @POST("api_registrarFcmToken")
     Call<RptaInsertarIncidente> registrarFcmToken(
             @Header("Authorization") String authorization,
@@ -148,6 +192,16 @@ public interface JCPyAnyApi {
     @POST("api_eliminarFcmToken")
     Call<RptaInsertarIncidente> eliminarFcmToken(
             @Header("Authorization") String authorization
+    );
+
+    // REPORTES Y METRICAS DEL ADMINISTRADOR
+
+    @GET("api_estadisticasAdministrador")
+    Call<RptaEstadisticasAdministrador> obtenerEstadisticasAdministrador(
+            @Header("Authorization") String authorization,
+            @Query("fecha_inicio") String fechaInicio,
+            @Query("fecha_fin") String fechaFin,
+            @Query("id_sucursal") Integer idSucursal
     );
 
 }

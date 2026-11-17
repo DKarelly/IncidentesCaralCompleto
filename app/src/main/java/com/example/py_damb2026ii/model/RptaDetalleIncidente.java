@@ -47,6 +47,12 @@ public class RptaDetalleIncidente {
         public Integer id_activo;
         public Integer id_tecnico;
 
+        public String activo_nombre;
+        public String activo_codigo_qr;
+        public String activo_tipo;
+        public String activo_estado;
+
+
     }
 
     public static class CambioEstado {

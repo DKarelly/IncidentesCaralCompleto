@@ -1,3 +1,4 @@
+
 package com.example.py_damb2026ii;
 
 import android.content.Context;
@@ -33,6 +34,7 @@ public class ProfileFragment extends Fragment {
         String nombre = prefs.getString("USER_NAME", "Usuario");
         String rol = prefs.getString("USER_ROLE", "Colaborador");
 
+        // Información del usuario
         binding.txtProfileName.setText(nombre);
         binding.txtProfileRole.setText(rol);
 
@@ -41,6 +43,24 @@ public class ProfileFragment extends Fragment {
 
         binding.txtProfileInitials.setText(obtenerIniciales(nombre));
 
+        // Gestión de empresa: exclusiva del administrador
+        boolean esAdministrador =
+                "Administrador".equalsIgnoreCase(rol);
+
+        binding.cardManagement.setVisibility(
+                esAdministrador ? View.VISIBLE : View.GONE
+        );
+
+        // Abrir gestión de sucursales y colaboradores
+        binding.btnOpenManagement.setOnClickListener(v -> {
+
+            androidx.navigation.Navigation
+                    .findNavController(v)
+                    .navigate(R.id.BranchListFragment);
+
+        });
+
+        // Cerrar sesión
         binding.btnLogout.setOnClickListener(v ->
                 ((MainActivity) requireActivity())
                         .solicitarCerrarSesion()
