@@ -21,6 +21,14 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
+import com.example.py_damb2026ii.Interface.JCPyAnyApi;
+import com.example.py_damb2026ii.model.RptaContadorNotificaciones;
+
+import retrofit2.Call;
+import retrofit2.Callback;
+import retrofit2.Response;
+import retrofit2.Retrofit;
+import retrofit2.converter.gson.GsonConverterFactory;
 
 public class MainActivity extends AppCompatActivity {
     private ActivityMainBinding binding;
@@ -109,22 +117,19 @@ public class MainActivity extends AppCompatActivity {
 
         navController = host.getNavController();
 
+
         String rol = prefs.getString("USER_ROLE", "").trim();
 
         boolean esAdministradorEmpresa =
                 "Administrador".equalsIgnoreCase(rol);
 
-// COMPROBACIÓN TEMPORAL
-        Snackbar.make(
-                binding.getRoot(),
-                "Rol detectado: [" + rol + "]",
-                Snackbar.LENGTH_LONG
-        ).show();
-
-// Gestión: exclusiva del administrador.
-        binding.navBranches.setVisibility(
+// Reportes: exclusivo del administrador.
+        binding.navReports.setVisibility(
                 esAdministradorEmpresa ? View.VISIBLE : View.GONE
         );
+
+        binding.navReports.setEnabled(esAdministradorEmpresa);
+        binding.navReports.setClickable(esAdministradorEmpresa);
 
 // Mapa: exclusivo del administrador.
         binding.navMap.setVisibility(
@@ -134,22 +139,16 @@ public class MainActivity extends AppCompatActivity {
         binding.navMap.setEnabled(esAdministradorEmpresa);
         binding.navMap.setClickable(esAdministradorEmpresa);
 
-// Gestión: exclusiva del administrador.
-        binding.navBranches.setVisibility(
-                esAdministradorEmpresa ? View.VISIBLE : View.GONE
-        );
-
-// Mapa: exclusivo del administrador.
-        binding.navMap.setVisibility(
-                esAdministradorEmpresa ? View.VISIBLE : View.GONE
-        );
 
         appBarConfiguration = new AppBarConfiguration.Builder(
                 R.id.IncidentListFragment,
                 R.id.MapFragment,
+                R.id.AlertsFragment,
+                R.id.AdminReportsFragment,
                 R.id.ProfileFragment,
                 R.id.BranchListFragment
         ).build();
+
 
         NavigationUI.setupActionBarWithNavController(
                 this,
@@ -175,24 +174,33 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
-// ALERTAS
-        binding.navAlerts.setOnClickListener(v ->
-                aviso("Alertas",
-                        "Las notificaciones todavía no están habilitadas.")
-        );
 
-// GESTIÓN
-        binding.navBranches.setOnClickListener(v -> {
+        // ALERTAS
+        binding.navAlerts.setOnClickListener(v -> {
+
+            if (navController.getCurrentDestination() != null
+                    && navController.getCurrentDestination().getId()
+                    != R.id.AlertsFragment) {
+
+                navController.navigate(R.id.AlertsFragment);
+            }
+        });
+
+
+
+// REPORTES
+        binding.navReports.setOnClickListener(v -> {
 
             if (!esAdministradorEmpresa) return;
 
             if (navController.getCurrentDestination() != null
                     && navController.getCurrentDestination().getId()
-                    != R.id.BranchListFragment) {
+                    != R.id.AdminReportsFragment) {
 
-                navController.navigate(R.id.BranchListFragment);
+                navController.navigate(R.id.AdminReportsFragment);
             }
         });
+
 
 // PERFIL
         binding.navProfile.setOnClickListener(v -> abrirPerfil());
@@ -211,6 +219,9 @@ public class MainActivity extends AppCompatActivity {
                     boolean enListado =
                             id == R.id.IncidentListFragment;
 
+                    boolean enAlertas =
+                            id == R.id.AlertsFragment;
+
                     boolean enPerfil =
                             id == R.id.ProfileFragment;
 
@@ -219,17 +230,21 @@ public class MainActivity extends AppCompatActivity {
 
                     boolean enGestion =
                             id == R.id.BranchListFragment;
+                    boolean enReportes =
+                            id == R.id.AdminReportsFragment;
 
 // Toolbar
                     binding.toolbar.setVisibility(
-                            (enListado || enMapa || enGestion)
+                            (enListado || enMapa || enGestion
+                                    || enAlertas || enReportes)
                                     ? View.GONE
                                     : View.VISIBLE
                     );
 
 // Barra inferior
                     binding.bottomBar.setVisibility(
-                            (enListado || enPerfil || enMapa || enGestion)
+                            (enListado || enPerfil || enMapa || enGestion
+                                    || enAlertas || enReportes)
                                     ? View.VISIBLE
                                     : View.GONE
                     );
@@ -272,6 +287,9 @@ public class MainActivity extends AppCompatActivity {
 
                         } else if (id == R.id.IncidentDetailFragment) {
                             titulo = "Detalle del incidente";
+
+                        } else if (id == R.id.AdminReportsFragment) {
+                            titulo = "Reportes y métricas";
 
                         } else {
                             titulo = destination.getLabel() == null
@@ -407,4 +425,90 @@ public class MainActivity extends AppCompatActivity {
             navController.navigate(R.id.ProfileFragment);
         }
     }
+
+
+    // =====================================================
+    // CONTADOR DE NOTIFICACIONES PENDIENTES
+    // =====================================================
+
+    public void actualizarContadorAlertas() {
+
+        if (binding == null || prefs == null) return;
+
+        String token = prefs.getString(
+                "TOKEN_JWT",
+                ""
+        );
+
+        if (token.isEmpty()) {
+            binding.txtAlertsBadge.setVisibility(View.GONE);
+            return;
+        }
+
+        Retrofit retrofit = new Retrofit.Builder()
+                .baseUrl(getString(R.string.dominioWS))
+                .addConverterFactory(
+                        GsonConverterFactory.create()
+                )
+                .build();
+
+        JCPyAnyApi api = retrofit.create(JCPyAnyApi.class);
+
+        api.contarNotificacionesPendientes(
+                "JWT " + token
+        ).enqueue(new Callback<RptaContadorNotificaciones>() {
+
+            @Override
+            public void onResponse(
+                    Call<RptaContadorNotificaciones> call,
+                    Response<RptaContadorNotificaciones> response
+            ) {
+
+                if (binding == null) return;
+
+                if (!response.isSuccessful()
+                        || response.body() == null
+                        || response.body().getCode() != 1
+                        || response.body().getData() == null) {
+                    return;
+                }
+
+                int pendientes = response.body()
+                        .getData()
+                        .getPendientes();
+
+                if (pendientes > 0) {
+
+                    binding.txtAlertsBadge.setVisibility(View.VISIBLE);
+
+                    binding.txtAlertsBadge.setText(
+                            pendientes > 9
+                                    ? "9+"
+                                    : String.valueOf(pendientes)
+                    );
+
+                } else {
+
+                    binding.txtAlertsBadge.setVisibility(View.GONE);
+                }
+            }
+
+            @Override
+            public void onFailure(
+                    Call<RptaContadorNotificaciones> call,
+                    Throwable t
+            ) {
+                // Se conserva el último contador mostrado.
+            }
+        });
+    }
+
+    @Override
+    protected void onResume() {
+
+        super.onResume();
+
+        actualizarContadorAlertas();
+    }
+
 }

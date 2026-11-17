@@ -33,7 +33,8 @@ public class IncidentListFragment extends Fragment {
     private IncidentCardRecyclerViewAdapter adapter;
     private IncidentListViewModel viewModel;
     private final List<IncidentEntry> datos = new ArrayList<>();
-    private String filtro="Todos";
+    private String filtroEstado = "Todos";
+    private String filtroPrioridad = "Todas";
     @Override public View onCreateView(@NonNull LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
         binding=FragmentIncidentListBinding.inflate(inflater,container,false);
         prefs=requireActivity().getSharedPreferences("USAT_SP",Context.MODE_PRIVATE);
@@ -64,16 +65,68 @@ public class IncidentListFragment extends Fragment {
         adapter=new IncidentCardRecyclerViewAdapter(new ArrayList<>());
         binding.recyclerViewIncidents.setLayoutManager(new LinearLayoutManager(requireContext()));
         binding.recyclerViewIncidents.setAdapter(adapter);
-        binding.btnFilterTodos.setOnClickListener(v -> seleccionar("Todos"));
-        binding.btnFilterAbierto.setOnClickListener(v -> seleccionar("Abierto"));
-        binding.btnFilterProceso.setOnClickListener(v -> seleccionar("En proceso"));
-        binding.btnFilterResuelto.setOnClickListener(v -> seleccionar("Resuelto"));
+
+        // FILTROS POR ESTADO
+
+        binding.btnFilterTodos.setOnClickListener(
+                v -> seleccionarEstado("Todos")
+        );
+
+        binding.btnFilterAbierto.setOnClickListener(
+                v -> seleccionarEstado("Abierto")
+        );
+
+        binding.btnFilterProceso.setOnClickListener(
+                v -> seleccionarEstado("En proceso")
+        );
+
+        binding.btnFilterResuelto.setOnClickListener(
+                v -> seleccionarEstado("Resuelto")
+        );
+
+        binding.btnFilterCerrado.setOnClickListener(
+                v -> seleccionarEstado("Cerrado")
+        );
+
+
+        // FILTROS POR PRIORIDAD
+
+        binding.btnPriorityTodas.setOnClickListener(
+                v -> seleccionarPrioridad("Todas")
+        );
+
+        binding.btnPriorityAlta.setOnClickListener(
+                v -> seleccionarPrioridad("Alta")
+        );
+
+        binding.btnPriorityMedia.setOnClickListener(
+                v -> seleccionarPrioridad("Media")
+        );
+
+        binding.btnPriorityBaja.setOnClickListener(
+                v -> seleccionarPrioridad("Baja")
+        );
+
+
+        // BUSCADOR
+
         binding.inputSearch.addTextChangedListener(new TextWatcher() {
-            public void beforeTextChanged(CharSequence s,int st,int c,int a){}
-            public void onTextChanged(CharSequence s,int st,int before,int count){filtrar();}
-            public void afterTextChanged(Editable e){}
+
+            public void beforeTextChanged(
+                    CharSequence s, int st, int c, int a) {}
+
+            public void onTextChanged(
+                    CharSequence s, int st, int before, int count) {
+                filtrar();
+            }
+
+            public void afterTextChanged(Editable e) {}
+
         });
-        seleccionar("Todos");
+
+        seleccionarEstado("Todos");
+        seleccionarPrioridad("Todas");
+
         cargar();
         return binding.getRoot();
     }
@@ -85,14 +138,53 @@ public class IncidentListFragment extends Fragment {
         if(palabras.length>=2 && !palabras[1].isEmpty()) return (""+Character.toUpperCase(palabras[0].charAt(0))+Character.toUpperCase(palabras[1].charAt(0)));
         return palabras[0].length()>=2?palabras[0].substring(0,2).toUpperCase(Locale.ROOT):palabras[0].toUpperCase(Locale.ROOT);
     }
-    private void seleccionar(String estado){
-        filtro=estado;
-        estilizar(binding.btnFilterTodos,"Todos".equals(estado));
-        estilizar(binding.btnFilterAbierto,"Abierto".equals(estado));
-        estilizar(binding.btnFilterProceso,"En proceso".equals(estado));
-        estilizar(binding.btnFilterResuelto,"Resuelto".equals(estado));
+
+    private void seleccionarEstado(String estado) {
+
+        if (binding == null) return;
+
+        filtroEstado = estado;
+
+        estilizar(binding.btnFilterTodos,
+                "Todos".equalsIgnoreCase(estado));
+
+        estilizar(binding.btnFilterAbierto,
+                "Abierto".equalsIgnoreCase(estado));
+
+        estilizar(binding.btnFilterProceso,
+                "En proceso".equalsIgnoreCase(estado));
+
+        estilizar(binding.btnFilterResuelto,
+                "Resuelto".equalsIgnoreCase(estado));
+
+        estilizar(binding.btnFilterCerrado,
+                "Cerrado".equalsIgnoreCase(estado));
+
         filtrar();
     }
+
+
+    private void seleccionarPrioridad(String prioridad) {
+
+        if (binding == null) return;
+
+        filtroPrioridad = prioridad;
+
+        estilizar(binding.btnPriorityTodas,
+                "Todas".equalsIgnoreCase(prioridad));
+
+        estilizar(binding.btnPriorityAlta,
+                "Alta".equalsIgnoreCase(prioridad));
+
+        estilizar(binding.btnPriorityMedia,
+                "Media".equalsIgnoreCase(prioridad));
+
+        estilizar(binding.btnPriorityBaja,
+                "Baja".equalsIgnoreCase(prioridad));
+
+        filtrar();
+    }
+
     private void estilizar(MaterialButton b,boolean elegido){
         b.setBackgroundTintList(ContextCompat.getColorStateList(requireContext(),elegido?R.color.softBlue:R.color.white));
         b.setTextColor(ContextCompat.getColor(requireContext(),elegido?R.color.colorPrimary:R.color.textSecondary));
@@ -100,14 +192,18 @@ public class IncidentListFragment extends Fragment {
         b.setStrokeWidth(elegido?2:1);
     }
 
-    private String normalizarEstado(String estado) {
-        if (estado == null) return "";
 
-        return estado.trim()
+    private String normalizarFiltro(String valor) {
+
+        if (valor == null) return "";
+
+        return valor.trim()
                 .replace("_", " ")
                 .replaceAll("\\s+", " ")
                 .toLowerCase(Locale.ROOT);
     }
+
+
 
     private void filtrar() {
 
@@ -120,23 +216,30 @@ public class IncidentListFragment extends Fragment {
 
         List<IncidentEntry> salida = new ArrayList<>();
 
+        String estadoFiltro = normalizarFiltro(filtroEstado);
+        String prioridadFiltro = normalizarFiltro(filtroPrioridad);
+
         for (IncidentEntry x : datos) {
 
-            String estadoActual = normalizarEstado(x.estado);
-            String estadoFiltro = normalizarEstado(filtro);
+            // FILTRO POR ESTADO
 
-            boolean coincideEstado;
+            String estadoActual = normalizarFiltro(x.estado);
 
-            if ("todos".equals(estadoFiltro)) {
-                coincideEstado = true;
+            boolean coincideEstado =
+                    "todos".equals(estadoFiltro)
+                            || estadoActual.equals(estadoFiltro);
 
-            } else if ("resuelto".equals(estadoFiltro)) {
-                coincideEstado = estadoActual.equals("resuelto")
-                        || estadoActual.equals("cerrado");
 
-            } else {
-                coincideEstado = estadoActual.equals(estadoFiltro);
-            }
+            // FILTRO POR PRIORIDAD
+
+            String prioridadActual = normalizarFiltro(x.prioridad);
+
+            boolean coincidePrioridad =
+                    "todas".equals(prioridadFiltro)
+                            || prioridadActual.equals(prioridadFiltro);
+
+
+            // BUSCADOR
 
             String titulo = x.titulo == null
                     ? ""
@@ -158,7 +261,13 @@ public class IncidentListFragment extends Fragment {
                     || codigo.contains(q)
                     || id.contains(q);
 
-            if (coincideEstado && coincideTexto) {
+
+            // APLICAR LOS TRES FILTROS
+
+            if (coincideEstado
+                    && coincidePrioridad
+                    && coincideTexto) {
+
                 salida.add(x);
             }
         }
@@ -175,6 +284,7 @@ public class IncidentListFragment extends Fragment {
                         : "No hay coincidencias con los filtros"
         );
     }
+
 
     private void cargar(){
         if(binding==null || viewModel == null)return;
