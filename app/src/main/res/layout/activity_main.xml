@@ -101,49 +101,35 @@
                 android:textColor="@color/textSecondary"
                 android:layout_marginTop="5dp"/>
         </LinearLayout>
+
+        <!-- GESTIÓN -->
         <LinearLayout
-            android:id="@+id/nav_alerts"
+            android:id="@+id/nav_management"
             android:layout_width="0dp"
-            android:layout_weight="1"
             android:layout_height="match_parent"
+            android:layout_weight="1"
             android:orientation="vertical"
             android:gravity="center"
             android:clickable="true"
-            android:focusable="true">
+            android:focusable="true"
+            android:visibility="gone">
 
-            <FrameLayout
-                android:layout_width="32dp"
-                android:layout_height="30dp">
-
-                <ImageView
-                    android:layout_width="25dp"
-                    android:layout_height="25dp"
-                    android:layout_gravity="center"
-                    android:src="@drawable/ic_bell_simple" />
-
-                <TextView
-                    android:id="@+id/txt_alerts_badge"
-                    android:layout_width="18dp"
-                    android:layout_height="18dp"
-                    android:layout_gravity="top|end"
-                    android:background="@drawable/bg_alert_badge"
-                    android:gravity="center"
-                    android:text="0"
-                    android:textColor="@android:color/white"
-                    android:textSize="9sp"
-                    android:textStyle="bold"
-                    android:visibility="gone" />
-
-            </FrameLayout>
+            <ImageView
+                android:layout_width="25dp"
+                android:layout_height="25dp"
+                android:src="@drawable/ic_management_simple"
+                android:contentDescription="Gestión" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Alertas"
+                android:layout_marginTop="5dp"
+                android:text="Gestión"
                 android:textSize="11sp"
-                android:textColor="@color/textSecondary"
-                android:layout_marginTop="5dp"/>
+                android:textColor="@color/textSecondary" />
+
         </LinearLayout>
+
 
 
         <LinearLayout

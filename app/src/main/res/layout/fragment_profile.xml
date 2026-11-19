@@ -124,58 +124,87 @@
                     android:textColor="#1B3145"
                     android:textSize="14sp" />
 
-            </LinearLayout>
 
-        </com.google.android.material.card.MaterialCardView>
-
-        <com.google.android.material.card.MaterialCardView
-            android:id="@+id/card_management"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:visibility="gone"
-            app:cardBackgroundColor="@android:color/white"
-            app:cardCornerRadius="18dp"
-            app:cardElevation="1dp"
-            app:strokeColor="#D9E6EE"
-            app:strokeWidth="1dp">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="18dp">
-
+                <!-- CORREO -->
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Gestión de empresa"
+                    android:layout_marginTop="16dp"
+                    android:text="Correo electrónico"
+                    android:textColor="#8AA1B3"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/txtProfileEmail"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="Consultando..."
                     android:textColor="#1B3145"
-                    android:textSize="16sp"
+                    android:textSize="14sp" />
+
+                <!-- EMPRESA -->
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:text="Empresa"
+                    android:textColor="#8AA1B3"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/txtProfileCompany"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="Consultando..."
+                    android:textColor="#1B3145"
+                    android:textSize="14sp"
                     android:textStyle="bold" />
 
+                <!-- SUCURSAL -->
                 <TextView
+                    android:id="@+id/labelProfileBranch"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:text="Administra las sucursales y los colaboradores de tu empresa."
-                    android:textColor="#71869A"
-                    android:textSize="13sp" />
+                    android:layout_marginTop="16dp"
+                    android:text="Sucursal asignada"
+                    android:textColor="#8AA1B3"
+                    android:textSize="12sp" />
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btn_open_management"
+                <TextView
+                    android:id="@+id/txtProfileBranch"
                     android:layout_width="match_parent"
-                    android:layout_height="48dp"
-                    android:layout_marginTop="14dp"
-                    android:text="Abrir gestión"
-                    android:textAllCaps="false"
-                    android:textColor="@android:color/white"
-                    app:backgroundTint="@color/colorPrimary"
-                    app:cornerRadius="14dp" />
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="Consultando..."
+                    android:textColor="#1B3145"
+                    android:textSize="14sp" />
+
+                <!-- DIRECCIÓN -->
+                <TextView
+                    android:id="@+id/labelProfileBranchAddress"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:text="Dirección de la sucursal"
+                    android:textColor="#8AA1B3"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/txtProfileBranchAddress"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="Consultando..."
+                    android:textColor="#1B3145"
+                    android:textSize="14sp" />
+
 
             </LinearLayout>
 
         </com.google.android.material.card.MaterialCardView>
+
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnLogout"

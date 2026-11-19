@@ -54,6 +54,7 @@ import android.util.Log;
 
 import com.example.py_damb2026ii.model.RptaObtenerUbicacionesTecnicos;
 import com.example.py_damb2026ii.network.UbicacionTecnicoEntry;
+import com.example.py_damb2026ii.util.RefrescoPeriodico;
 
 public class MapFragment extends Fragment implements OnMapReadyCallback {
 
@@ -1011,14 +1012,19 @@ public class MapFragment extends Fragment implements OnMapReadyCallback {
         );
     }
 
+
     @Override
     public void onResume() {
+
         super.onResume();
 
         if (mMap != null) {
             iniciarActualizacionUbicaciones();
         }
+
+        refrescoMapaIncidentes.iniciar();
     }
+
 
 
     @Override
@@ -1026,9 +1032,10 @@ public class MapFragment extends Fragment implements OnMapReadyCallback {
 
         detenerActualizacionUbicaciones();
 
+        refrescoMapaIncidentes.detener();
+
         super.onPause();
     }
-
 
     private void mostrarMensaje(String mensaje) {
 
@@ -1059,5 +1066,16 @@ public class MapFragment extends Fragment implements OnMapReadyCallback {
         sucursalPorMarcador.clear();
         marcadorSeleccionado = null;
         sucursalSeleccionada = null;
+        refrescoMapaIncidentes.detener();
     }
+
+
+    private final RefrescoPeriodico refrescoMapaIncidentes =
+            new RefrescoPeriodico(30000, () -> {
+
+                if (isAdded() && binding != null && mMap != null) {
+                    cargarIncidentes();
+                }
+            });
+
 }

@@ -43,17 +43,41 @@
                     android:maxLines="1"
                     android:ellipsize="end" />
             </LinearLayout>
-            <TextView
-                android:id="@+id/txt_avatar_circle"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
+
+            <!-- ALERTAS EN EL ENCABEZADO -->
+            <FrameLayout
+                android:id="@+id/btn_alerts_top"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:layout_marginStart="12dp"
                 android:background="@drawable/bg_avatar"
-                android:gravity="center"
-                android:text="AD"
-                android:textSize="15sp"
-                android:textStyle="bold"
-                android:textColor="@color/colorPrimary" />
+                android:clickable="true"
+                android:focusable="true"
+                android:contentDescription="Abrir notificaciones">
+
+                <ImageView
+                    android:layout_width="25dp"
+                    android:layout_height="25dp"
+                    android:layout_gravity="center"
+                    android:src="@drawable/ic_bell_simple"
+                    android:tint="@color/colorPrimaryDark" />
+
+                <!-- CONTADOR -->
+                <TextView
+                    android:id="@+id/txt_alerts_badge"
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:layout_gravity="top|end"
+                    android:background="@drawable/bg_alert_badge"
+                    android:gravity="center"
+                    android:text="0"
+                    android:textColor="@android:color/white"
+                    android:textSize="9sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+
+            </FrameLayout>
+
         </LinearLayout>
         <LinearLayout
             android:layout_width="match_parent"
@@ -234,15 +258,25 @@
             android:text="Cargando incidentes..."
             android:textColor="@color/textSecondary"
             android:textSize="13sp" />
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/recycler_view_incidents"
+
+        <!-- DESLIZAR PARA ACTUALIZAR INCIDENTES -->
+        <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+            android:id="@+id/swipe_refresh_incidents"
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_weight="1"
-            android:paddingStart="20dp"
-            android:paddingEnd="20dp"
-            android:paddingTop="10dp"
-            android:paddingBottom="92dp"
-            android:clipToPadding="false" />
+            android:layout_weight="1">
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/recycler_view_incidents"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:paddingStart="20dp"
+                android:paddingEnd="20dp"
+                android:paddingTop="10dp"
+                android:paddingBottom="92dp"
+                android:clipToPadding="false" />
+
+        </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
+
     </LinearLayout>
 </FrameLayout>

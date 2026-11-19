@@ -28,6 +28,7 @@ import retrofit2.Response;
 import retrofit2.Retrofit;
 import retrofit2.converter.gson.GsonConverterFactory;
 import android.util.Log;
+import com.example.py_damb2026ii.util.RefrescoPeriodico;
 
 public class AlertsFragment extends Fragment {
 
@@ -38,6 +39,16 @@ public class AlertsFragment extends Fragment {
     private JCPyAnyApi api;
 
     private NotificacionAdapter adapter;
+
+
+    private final RefrescoPeriodico refrescoAlertas =
+            new RefrescoPeriodico(30000, () -> {
+
+                if (isAdded() && binding != null && api != null) {
+                    cargarNotificaciones();
+                }
+            });
+
 
     @Nullable
     @Override
@@ -86,6 +97,24 @@ public class AlertsFragment extends Fragment {
         );
 
         binding.recyclerAlerts.setAdapter(adapter);
+        binding.swipeRefreshAlerts.setColorSchemeResources(
+                R.color.colorPrimary,
+                R.color.colorPrimaryDark
+        );
+
+        // Solo permitir deslizar cuando estamos
+        // al principio de la lista.
+        binding.swipeRefreshAlerts.setOnChildScrollUpCallback(
+                (parent, child) ->
+                        binding != null &&
+                                binding.recyclerAlerts.canScrollVertically(-1)
+        );
+
+        // Actualizar notificaciones manualmente
+        binding.swipeRefreshAlerts.setOnRefreshListener(
+                this::cargarNotificaciones
+        );
+
 
         // Marcar todas como leídas
         binding.btnMarkAllRead.setOnClickListener(
@@ -95,14 +124,27 @@ public class AlertsFragment extends Fragment {
         return binding.getRoot();
     }
 
+
     @Override
     public void onResume() {
+
         super.onResume();
 
         if (binding != null) {
             cargarNotificaciones();
         }
+
+        refrescoAlertas.iniciar();
     }
+
+    @Override
+    public void onPause() {
+
+        refrescoAlertas.detener();
+
+        super.onPause();
+    }
+
 
     // =================================================
     // CARGAR NOTIFICACIONES
@@ -128,6 +170,7 @@ public class AlertsFragment extends Fragment {
             ) {
 
                 if (binding == null || !isAdded()) return;
+                binding.swipeRefreshAlerts.setRefreshing(false);
 
                 if (response.code() == 401) {
 
@@ -200,6 +243,7 @@ public class AlertsFragment extends Fragment {
             ) {
 
                 if (binding == null || !isAdded()) return;
+                binding.swipeRefreshAlerts.setRefreshing(false);
 
                 mostrarMensaje(
                         "Error de conexión al consultar alertas"
@@ -406,6 +450,8 @@ public class AlertsFragment extends Fragment {
 
     @Override
     public void onDestroyView() {
+
+        refrescoAlertas.detener();
 
         super.onDestroyView();
 

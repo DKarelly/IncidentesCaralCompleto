@@ -61,4 +61,5 @@ dependencies {
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
     implementation(libs.room.runtime)
     annotationProcessor(libs.room.compiler)
+    implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
 }
