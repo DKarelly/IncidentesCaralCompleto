@@ -85,7 +85,16 @@ public class NotificacionAdapter
         holder.txtSection.setText(grupo);
 
         // Información
-        holder.txtTitle.setText(item.getTitulo());
+        String titulo = item.getTitulo();
+
+        if (item.getIdIncidente() > 0
+                && item.getCodigoIncidente() != null
+                && !item.getCodigoIncidente().trim().isEmpty()) {
+
+            titulo = item.getCodigoIncidente();
+        }
+
+        holder.txtTitle.setText(titulo);
         holder.txtMessage.setText(item.getMensaje());
         holder.txtTime.setText(
                 obtenerTiempo(item.getFecha())

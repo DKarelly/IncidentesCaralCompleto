@@ -6,6 +6,7 @@ import java.util.List;
 public class RptaDetalleIncidente {
 
     private int code;
+
     private Datos data;
     private String msge;
 
@@ -20,6 +21,7 @@ public class RptaDetalleIncidente {
     public String getMsge() {
         return msge;
     }
+
 
     public static class Datos {
         public Incidente incidente;
@@ -41,6 +43,7 @@ public class RptaDetalleIncidente {
         public String prioridad;
         public String estado;
         public String sucursal;
+        public String codigo;
         public String sucursal_direccion;
         public Double sucursal_latitud;
         public Double sucursal_longitud;

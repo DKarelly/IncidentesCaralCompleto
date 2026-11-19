@@ -9,6 +9,7 @@ public class NotificacionEntry {
     private String titulo;
     private String mensaje;
     private int leida;
+    private String codigo_incidente;
     private String fecha;
 
     public int getId() {
@@ -29,6 +30,9 @@ public class NotificacionEntry {
 
     public String getMensaje() {
         return mensaje;
+    }
+    public String getCodigoIncidente() {
+        return codigo_incidente;
     }
 
     public int getLeida() {

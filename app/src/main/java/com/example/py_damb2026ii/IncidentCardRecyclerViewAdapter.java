@@ -84,7 +84,9 @@ public class IncidentCardRecyclerViewAdapter extends RecyclerView.Adapter<Incide
                 );
             });
         } else {
-            holder.incidentCode.setText(String.format(Locale.getDefault(), "INC-%03d", incident.id));
+            holder.incidentCode.setText(
+                    valorSeguro(incident.codigo, "Código no disponible")
+            );
             holder.incidentTitle.setText(valorSeguro(incident.titulo));
             holder.incidentDate.setText(formatearFechaCliente(incident.fecha_registro));
             holder.incidentTecnico.setText(valorSeguro(incident.tecnico, "Sin asignar"));

@@ -51,6 +51,10 @@ public class UbicacionTecnicoService extends Service {
 
     private static final String CHANNEL_ID = "canal_ubicacion_tecnico";
     private static final int NOTIFICATION_ID = 7301;
+    public static final String EXTRA_CODIGO_INCIDENTE =
+            "codigo_incidente";
+
+    private String codigoIncidenteActual = "";
 
     private FusedLocationProviderClient fusedLocationClient;
     private LocationCallback locationCallback;
@@ -104,6 +108,26 @@ public class UbicacionTecnicoService extends Service {
 
             token = intent.getStringExtra(EXTRA_TOKEN);
 
+            String codigoRecibido = intent.getStringExtra(
+                    EXTRA_CODIGO_INCIDENTE
+            );
+
+            if (codigoRecibido != null && !codigoRecibido.trim().isEmpty()) {
+
+                codigoIncidenteActual = codigoRecibido.trim();
+
+                prefs.edit()
+                        .putString("GPS_CODIGO_INCIDENTE", codigoIncidenteActual)
+                        .apply();
+
+            } else {
+
+                codigoIncidenteActual = prefs.getString(
+                        "GPS_CODIGO_INCIDENTE", ""
+                );
+
+            }
+
             if (idIncidenteActual > 0) {
                 prefs.edit()
                         .putInt("GPS_ID_INCIDENTE", idIncidenteActual)
@@ -117,6 +141,10 @@ public class UbicacionTecnicoService extends Service {
             );
 
             token = prefs.getString("TOKEN_JWT", "");
+
+            codigoIncidenteActual = prefs.getString(
+                    "GPS_CODIGO_INCIDENTE", ""
+            );
         }
 
         if (idIncidenteActual <= 0 || token == null || token.isEmpty()) {
@@ -320,11 +348,10 @@ public class UbicacionTecnicoService extends Service {
 
     private Notification crearNotificacion() {
 
-        String codigo = String.format(
-                java.util.Locale.getDefault(),
-                "INC-%03d",
-                idIncidenteActual
-        );
+        String codigo = (codigoIncidenteActual != null
+                && !codigoIncidenteActual.trim().isEmpty())
+                ? codigoIncidenteActual
+                : "el incidente en atención";
 
         return new NotificationCompat.Builder(this, CHANNEL_ID)
                 .setSmallIcon(android.R.drawable.ic_menu_mylocation)
@@ -350,6 +377,7 @@ public class UbicacionTecnicoService extends Service {
 
             prefs.edit()
                     .remove("GPS_ID_INCIDENTE")
+                    .remove("GPS_CODIGO_INCIDENTE")
                     .apply();
         }
     }

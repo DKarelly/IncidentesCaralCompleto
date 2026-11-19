@@ -6,6 +6,7 @@ public class UbicacionTecnicoEntry {
     public int id_tecnico;
     public int id_incidente;
     public int id_sucursal;
+    public String codigo_incidente;
 
     public String latitud;
     public String longitud;

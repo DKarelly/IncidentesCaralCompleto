@@ -17,7 +17,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase;
                 SolicitudPendienteEntity.class,
                 ActivoIncidenteEntity.class
         },
-        version = 2,
+        version = 3,
         exportSchema = false
 )
 public abstract class AppDatabase extends RoomDatabase {
@@ -60,6 +60,20 @@ public abstract class AppDatabase extends RoomDatabase {
                 }
             };
 
+    private static final Migration MIGRATION_2_3 =
+            new Migration(2, 3) {
+
+                @Override
+                public void migrate(
+                        @NonNull SupportSQLiteDatabase db) {
+
+                    db.execSQL(
+                            "ALTER TABLE `incidentes_cache` " +
+                                    "ADD COLUMN `codigo` TEXT"
+                    );
+                }
+            };
+
     // =====================================================
     // OBTENER INSTANCIA
     // =====================================================
@@ -77,7 +91,10 @@ public abstract class AppDatabase extends RoomDatabase {
                                     AppDatabase.class,
                                     "incidentes_db"
                             )
-                            .addMigrations(MIGRATION_1_2)
+                            .addMigrations(
+                                    MIGRATION_1_2,
+                                    MIGRATION_2_3
+                            )
                             .build();
                 }
             }

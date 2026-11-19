@@ -7,6 +7,7 @@ import androidx.room.PrimaryKey;
 public class IncidenteEntity {
     @PrimaryKey
     public int id;
+    public String codigo;
     public String titulo;
     public String descripcion;
     public String categoria;
