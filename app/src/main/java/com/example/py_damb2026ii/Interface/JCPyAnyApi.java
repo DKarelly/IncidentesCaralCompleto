@@ -16,6 +16,7 @@ import com.example.py_damb2026ii.model.RptaDetalleIncidente;
 import com.example.py_damb2026ii.model.RptaObtenerUsuarios;
 import com.example.py_damb2026ii.model.RequInsertarUsuario;
 import com.example.py_damb2026ii.model.RptaInsertarUsuario;
+import com.example.py_damb2026ii.model.RptaMiPerfil;
 
 import retrofit2.Call;
 import retrofit2.http.Body;
@@ -202,6 +203,12 @@ public interface JCPyAnyApi {
             @Query("fecha_inicio") String fechaInicio,
             @Query("fecha_fin") String fechaFin,
             @Query("id_sucursal") Integer idSucursal
+    );
+
+    // Consultar el perfil del usuario autenticado
+    @GET("api_miPerfil")
+    Call<RptaMiPerfil> obtenerMiPerfil(
+            @Header("Authorization") String authorization
     );
 
 }

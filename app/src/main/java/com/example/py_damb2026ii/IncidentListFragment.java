@@ -26,6 +26,8 @@ import retrofit2.Callback;
 import retrofit2.Response;
 import retrofit2.Retrofit;
 import retrofit2.converter.gson.GsonConverterFactory;
+import com.example.py_damb2026ii.util.RefrescoPeriodico;
+import androidx.navigation.Navigation;
 
 public class IncidentListFragment extends Fragment {
     private FragmentIncidentListBinding binding;
@@ -35,6 +37,32 @@ public class IncidentListFragment extends Fragment {
     private final List<IncidentEntry> datos = new ArrayList<>();
     private String filtroEstado = "Todos";
     private String filtroPrioridad = "Todas";
+
+
+    private final RefrescoPeriodico refrescoIncidentes =
+            new RefrescoPeriodico(30000, () -> {
+
+                if (!isAdded() || binding == null
+                        || prefs == null || viewModel == null) {
+                    return;
+                }
+
+                String token = prefs.getString("TOKEN_JWT", "");
+
+                String usuarioCache = prefs.getString(
+                        "USER_NAME",
+                        "user_cache"
+                );
+
+                if (token.isEmpty()) return;
+
+                // Solo refrescar datos.
+                // No volver a sincronizar pendientes cada 30 segundos.
+                viewModel.cargarIncidentes(token, usuarioCache);
+            });
+
+
+
     @Override public View onCreateView(@NonNull LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
         binding=FragmentIncidentListBinding.inflate(inflater,container,false);
         prefs=requireActivity().getSharedPreferences("USAT_SP",Context.MODE_PRIVATE);
@@ -58,13 +86,53 @@ public class IncidentListFragment extends Fragment {
         binding.txtRoleMini.setText(rol);
         binding.txtListTitle.setText("Administrador".equalsIgnoreCase(rol) ? "Todos los incidentes" :
                 "Técnico".equalsIgnoreCase(rol) ? "Asignados a mí" : "Mis incidentes");
-        binding.txtAvatarCircle.setText(iniciales(prefs.getString("USER_NAME",""),rol));
-        binding.txtAvatarCircle.setOnClickListener(v -> {
-            // Perfil y cierre de sesión están en el menú inferior persistente.
+
+        binding.btnAlertsTop.setOnClickListener(v -> {
+
+            Navigation.findNavController(v).navigate(
+                    R.id.AlertsFragment
+            );
+
         });
+
         adapter=new IncidentCardRecyclerViewAdapter(new ArrayList<>());
         binding.recyclerViewIncidents.setLayoutManager(new LinearLayoutManager(requireContext()));
         binding.recyclerViewIncidents.setAdapter(adapter);
+
+
+        binding.swipeRefreshIncidents.setColorSchemeResources(
+                R.color.colorPrimary,
+                R.color.colorPrimaryDark
+        );
+
+        binding.swipeRefreshIncidents.setOnRefreshListener(() -> {
+
+            String token = prefs.getString("TOKEN_JWT", "");
+
+            String usuarioCache = prefs.getString(
+                    "USER_NAME",
+                    "user_cache"
+            );
+
+            if (token.isEmpty()) {
+                binding.swipeRefreshIncidents.setRefreshing(false);
+                return;
+            }
+
+            // Consultar incidentes sin borrar filtros ni búsqueda
+            viewModel.cargarIncidentes(token, usuarioCache);
+        });
+
+        viewModel.getFinRefresco().observe(
+                getViewLifecycleOwner(),
+                tiempo -> {
+
+                    if (binding != null) {
+                        binding.swipeRefreshIncidents.setRefreshing(false);
+                    }
+                }
+        );
+
 
         // FILTROS POR ESTADO
 
@@ -127,10 +195,27 @@ public class IncidentListFragment extends Fragment {
         seleccionarEstado("Todos");
         seleccionarPrioridad("Todas");
 
-        cargar();
         return binding.getRoot();
     }
-    @Override public void onResume(){super.onResume();if(binding!=null && adapter!=null)cargar();}
+
+    @Override
+    public void onResume() {
+
+        super.onResume();
+
+        if (binding != null && adapter != null) {
+            cargar();
+        }
+
+        if (requireActivity() instanceof MainActivity) {
+            ((MainActivity) requireActivity())
+                    .actualizarContadorAlertas();
+        }
+
+        // Activar actualización cada 30 segundos
+        refrescoIncidentes.iniciar();
+    }
+
     private String iniciales(String nombre,String rol){
         if(nombre==null || nombre.trim().isEmpty())return "Administrador".equalsIgnoreCase(rol)?"AD":"Técnico".equalsIgnoreCase(rol)?"TI":"SO";
         String limpio=nombre.split("@")[0].trim();
@@ -308,5 +393,25 @@ public class IncidentListFragment extends Fragment {
 
         viewModel.cargarIncidentes(token, userCacheId);
     }
-    @Override public void onDestroyView(){super.onDestroyView();binding=null;}
+
+    @Override
+    public void onPause() {
+
+        // Detener actualizaciones al salir de la pantalla
+        refrescoIncidentes.detener();
+
+        super.onPause();
+    }
+
+    @Override
+    public void onDestroyView() {
+
+        // Evitar que queden consultas programadas
+        refrescoIncidentes.detener();
+
+        super.onDestroyView();
+
+        binding = null;
+    }
+
 }

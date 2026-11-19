@@ -21,6 +21,12 @@ public class IncidentListViewModel extends AndroidViewModel {
     private final MutableLiveData<State> state = new MutableLiveData<>(State.LOADING);
     private final MutableLiveData<List<IncidentEntry>> incidentes = new MutableLiveData<>();
     private final MutableLiveData<String> mensajeError = new MutableLiveData<>();
+    private final MutableLiveData<Long> finRefresco =
+            new MutableLiveData<>();
+
+    public LiveData<Long> getFinRefresco() {
+        return finRefresco;
+    }
 
     public IncidentListViewModel(@NonNull Application application) {
         super(application);
@@ -58,6 +64,12 @@ public class IncidentListViewModel extends AndroidViewModel {
                         if (errorMessage != null) {
                             mensajeError.postValue(errorMessage);
                         }
+
+                        // La actualización termina al recibir respuesta
+                        // del servidor o un error de conexión.
+                        if (!isFromCache || errorMessage != null) {
+                            finRefresco.postValue(System.nanoTime());
+                        }
                     }
 
                     @Override
@@ -68,6 +80,7 @@ public class IncidentListViewModel extends AndroidViewModel {
                             state.postValue(State.ERROR);
                             mensajeError.postValue("HTTP " + code);
                         }
+                        finRefresco.postValue(System.nanoTime());
                     }
                 }
         );

@@ -29,12 +29,101 @@ import retrofit2.Callback;
 import retrofit2.Response;
 import retrofit2.Retrofit;
 import retrofit2.converter.gson.GsonConverterFactory;
+import com.example.py_damb2026ii.util.RefrescoPeriodico;
+import android.content.res.ColorStateList;
+import android.graphics.Typeface;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.TextView;
+import androidx.core.content.ContextCompat;
 
 public class MainActivity extends AppCompatActivity {
     private ActivityMainBinding binding;
     private NavController navController;
     private AppBarConfiguration appBarConfiguration;
     private SharedPreferences prefs;
+
+
+    private final RefrescoPeriodico refrescoContador =
+            new RefrescoPeriodico(
+                    30000,
+                    this::actualizarContadorAlertas
+            );
+
+
+    private void resaltarBotonNav(
+            ViewGroup boton,
+            boolean seleccionado
+    ) {
+
+        // Fondo azul cuando está seleccionado
+        boton.setSelected(seleccionado);
+
+        boton.setBackgroundResource(
+                seleccionado
+                        ? R.drawable.bg_nav_selected
+                        : 0
+        );
+
+        // Colores propios de IncidentApp
+        int color = ContextCompat.getColor(
+                this,
+                seleccionado
+                        ? R.color.colorPrimaryDark
+                        : R.color.textSecondary
+        );
+
+        for (int i = 0; i < boton.getChildCount(); i++) {
+
+            View hijo = boton.getChildAt(i);
+
+            // Color y negrita de la etiqueta
+            if (hijo instanceof TextView) {
+
+                TextView texto = (TextView) hijo;
+
+                texto.setTextColor(color);
+
+                texto.setTypeface(
+                        null,
+                        seleccionado
+                                ? Typeface.BOLD
+                                : Typeface.NORMAL
+                );
+            }
+
+            // Iconos normales
+            if (hijo instanceof ImageView) {
+
+                ImageView icono = (ImageView) hijo;
+
+                icono.setImageTintList(
+                        ColorStateList.valueOf(color)
+                );
+            }
+
+            // Icono de Alertas dentro del FrameLayout
+            if (hijo instanceof FrameLayout) {
+
+                FrameLayout marco = (FrameLayout) hijo;
+
+                for (int j = 0; j < marco.getChildCount(); j++) {
+
+                    View elemento = marco.getChildAt(j);
+
+                    if (elemento instanceof ImageView) {
+
+                        ImageView icono = (ImageView) elemento;
+
+                        icono.setImageTintList(
+                                ColorStateList.valueOf(color)
+                        );
+                    }
+                }
+            }
+        }
+    }
 
 
     @Override
@@ -123,7 +212,7 @@ public class MainActivity extends AppCompatActivity {
         boolean esAdministradorEmpresa =
                 "Administrador".equalsIgnoreCase(rol);
 
-// Reportes: exclusivo del administrador.
+        // Reportes: exclusivo del administrador.
         binding.navReports.setVisibility(
                 esAdministradorEmpresa ? View.VISIBLE : View.GONE
         );
@@ -131,10 +220,17 @@ public class MainActivity extends AppCompatActivity {
         binding.navReports.setEnabled(esAdministradorEmpresa);
         binding.navReports.setClickable(esAdministradorEmpresa);
 
-// Mapa: exclusivo del administrador.
+        // Mapa: exclusivo del administrador.
         binding.navMap.setVisibility(
                 esAdministradorEmpresa ? View.VISIBLE : View.GONE
         );
+
+        binding.navManagement.setVisibility(
+                esAdministradorEmpresa ? View.VISIBLE : View.GONE
+        );
+
+        binding.navManagement.setEnabled(esAdministradorEmpresa);
+        binding.navManagement.setClickable(esAdministradorEmpresa);
 
         binding.navMap.setEnabled(esAdministradorEmpresa);
         binding.navMap.setClickable(esAdministradorEmpresa);
@@ -156,12 +252,12 @@ public class MainActivity extends AppCompatActivity {
                 appBarConfiguration
         );
 
-// INCIDENTES
+        // INCIDENTES
         binding.navIncidents.setOnClickListener(v ->
                 volverAIncidentes()
         );
 
-// MAPA
+        // MAPA
         binding.navMap.setOnClickListener(v -> {
 
             if (!esAdministradorEmpresa) return;
@@ -175,20 +271,23 @@ public class MainActivity extends AppCompatActivity {
         });
 
 
-        // ALERTAS
-        binding.navAlerts.setOnClickListener(v -> {
+
+        // GESTIÓN: sucursales y colaboradores
+        binding.navManagement.setOnClickListener(v -> {
+
+            if (!esAdministradorEmpresa) return;
 
             if (navController.getCurrentDestination() != null
                     && navController.getCurrentDestination().getId()
-                    != R.id.AlertsFragment) {
+                    != R.id.BranchListFragment) {
 
-                navController.navigate(R.id.AlertsFragment);
+                navController.navigate(R.id.BranchListFragment);
             }
         });
 
 
 
-// REPORTES
+        // REPORTES
         binding.navReports.setOnClickListener(v -> {
 
             if (!esAdministradorEmpresa) return;
@@ -202,10 +301,10 @@ public class MainActivity extends AppCompatActivity {
         });
 
 
-// PERFIL
+        // PERFIL
         binding.navProfile.setOnClickListener(v -> abrirPerfil());
 
-// FAB
+        // FAB
         binding.fab.setOnClickListener(v ->
                 navController.navigate(R.id.AddIncidentFragment)
         );
@@ -233,7 +332,37 @@ public class MainActivity extends AppCompatActivity {
                     boolean enReportes =
                             id == R.id.AdminReportsFragment;
 
-// Toolbar
+
+
+// RESALTAR PESTAÑA ACTIVA
+                    resaltarBotonNav(
+                            binding.navIncidents,
+                            enListado
+                    );
+
+                    resaltarBotonNav(
+                            binding.navMap,
+                            enMapa
+                    );
+
+                    resaltarBotonNav(
+                            binding.navManagement,
+                            enGestion
+                    );
+
+                    resaltarBotonNav(
+                            binding.navReports,
+                            enReportes
+                    );
+
+                    resaltarBotonNav(
+                            binding.navProfile,
+                            enPerfil
+                    );
+
+
+
+                    // Toolbar
                     binding.toolbar.setVisibility(
                             (enListado || enMapa || enGestion
                                     || enAlertas || enReportes)
@@ -241,7 +370,7 @@ public class MainActivity extends AppCompatActivity {
                                     : View.VISIBLE
                     );
 
-// Barra inferior
+                    // Barra inferior
                     binding.bottomBar.setVisibility(
                             (enListado || enPerfil || enMapa || enGestion
                                     || enAlertas || enReportes)
@@ -436,9 +565,14 @@ public class MainActivity extends AppCompatActivity {
     // CONTADOR DE NOTIFICACIONES PENDIENTES
     // =====================================================
 
+
     public void actualizarContadorAlertas() {
 
-        if (binding == null || prefs == null) return;
+        if (prefs == null) return;
+
+        TextView badge = findViewById(R.id.txt_alerts_badge);
+
+        if (badge == null) return;
 
         String token = prefs.getString(
                 "TOKEN_JWT",
@@ -446,7 +580,7 @@ public class MainActivity extends AppCompatActivity {
         );
 
         if (token.isEmpty()) {
-            binding.txtAlertsBadge.setVisibility(View.GONE);
+            badge.setVisibility(View.GONE);
             return;
         }
 
@@ -469,7 +603,12 @@ public class MainActivity extends AppCompatActivity {
                     Response<RptaContadorNotificaciones> response
             ) {
 
-                if (binding == null) return;
+                TextView badgeActual =
+                        findViewById(R.id.txt_alerts_badge);
+
+                if (badgeActual == null || badgeActual != badge) {
+                    return;
+                }
 
                 if (!response.isSuccessful()
                         || response.body() == null
@@ -484,9 +623,9 @@ public class MainActivity extends AppCompatActivity {
 
                 if (pendientes > 0) {
 
-                    binding.txtAlertsBadge.setVisibility(View.VISIBLE);
+                    badge.setVisibility(View.VISIBLE);
 
-                    binding.txtAlertsBadge.setText(
+                    badge.setText(
                             pendientes > 9
                                     ? "9+"
                                     : String.valueOf(pendientes)
@@ -494,7 +633,7 @@ public class MainActivity extends AppCompatActivity {
 
                 } else {
 
-                    binding.txtAlertsBadge.setVisibility(View.GONE);
+                    badge.setVisibility(View.GONE);
                 }
             }
 
@@ -508,12 +647,19 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
+
+
     @Override
     protected void onResume() {
 
         super.onResume();
 
+        // Actualizar al volver a abrir la aplicación
         actualizarContadorAlertas();
+
+        // Seguir consultando cada 30 segundos
+        refrescoContador.iniciar();
     }
+
 
 }

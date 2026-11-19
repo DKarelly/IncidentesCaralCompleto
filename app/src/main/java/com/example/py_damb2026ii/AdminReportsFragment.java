@@ -41,6 +41,7 @@ import retrofit2.Callback;
 import retrofit2.Response;
 import retrofit2.Retrofit;
 import retrofit2.converter.gson.GsonConverterFactory;
+import com.example.py_damb2026ii.util.RefrescoPeriodico;
 
 public class AdminReportsFragment extends Fragment {
 
@@ -55,6 +56,16 @@ public class AdminReportsFragment extends Fragment {
 
     private final List<SucursalFiltro> opcionesSucursales =
             new ArrayList<>();
+
+
+    private boolean consultandoEstadisticas = false;
+
+    private final RefrescoPeriodico refrescoReportes =
+            new RefrescoPeriodico(
+                    30000,
+                    () -> cargarEstadisticas(true)
+            );
+
 
     private List<ChartItem> datosPrioridad = new ArrayList<>();
     private List<ChartItem> datosEstado = new ArrayList<>();
@@ -367,37 +378,51 @@ public class AdminReportsFragment extends Fragment {
     // CONSULTAR ESTADISTICAS
     // =====================================================
 
+
     private void cargarEstadisticas() {
+        cargarEstadisticas(false);
+    }
+
+    private void cargarEstadisticas(boolean silencioso) {
 
         if (binding == null || api == null) return;
 
+        // Evitar consultas duplicadas
+        if (consultandoEstadisticas) return;
+
         String token = sharedPref.getString(
-                "TOKEN_JWT",
-                ""
+                "TOKEN_JWT", ""
         );
 
         if (token.isEmpty()) {
-
-            mostrarMensaje("La sesión no está disponible");
+            if (!silencioso) {
+                mostrarMensaje("La sesión no está disponible");
+            }
             return;
         }
 
-        // Obtener sucursal seleccionada
         Integer idSucursal = null;
 
-        Object seleccion = binding.spinnerSucursalReportes.getSelectedItem();
+        Object seleccion =
+                binding.spinnerSucursalReportes.getSelectedItem();
 
         if (seleccion instanceof SucursalFiltro) {
-
             idSucursal = ((SucursalFiltro) seleccion).id;
         }
 
-        binding.btnAplicarFiltros.setEnabled(false);
+        consultandoEstadisticas = true;
 
-        binding.txtEstadoReportes.setVisibility(View.VISIBLE);
-        binding.txtEstadoReportes.setText(
-                "Consultando estadísticas..."
-        );
+        // Solo mostrar carga cuando el usuario aplica filtros
+        if (!silencioso) {
+
+            binding.btnAplicarFiltros.setEnabled(false);
+
+            binding.txtEstadoReportes.setVisibility(View.VISIBLE);
+
+            binding.txtEstadoReportes.setText(
+                    "Consultando estadísticas..."
+            );
+        }
 
         api.obtenerEstadisticasAdministrador(
                 "JWT " + token,
@@ -411,27 +436,48 @@ public class AdminReportsFragment extends Fragment {
                     @NonNull Call<RptaEstadisticasAdministrador> call,
                     @NonNull Response<RptaEstadisticasAdministrador> response) {
 
+                consultandoEstadisticas = false;
+
                 if (!isAdded() || binding == null) return;
 
-                binding.btnAplicarFiltros.setEnabled(true);
+                if (!silencioso) {
+                    binding.btnAplicarFiltros.setEnabled(true);
+                }
 
-                RptaEstadisticasAdministrador resultado = response.body();
+                if (response.code() == 401) {
+
+                    com.example.py_damb2026ii.util.SesionHelper
+                            .cerrarSesionPorVencimiento(
+                                    requireContext()
+                            );
+
+                    return;
+                }
+
+                RptaEstadisticasAdministrador resultado =
+                        response.body();
 
                 if (!response.isSuccessful()
                         || resultado == null
                         || resultado.getCode() != 1
                         || resultado.getData() == null) {
 
-                    binding.txtEstadoReportes.setVisibility(View.VISIBLE);
+                    if (!silencioso) {
 
-                    binding.txtEstadoReportes.setText(
-                            "No se pudieron cargar las estadísticas. HTTP "
-                                    + response.code()
-                    );
+                        binding.txtEstadoReportes.setVisibility(
+                                View.VISIBLE
+                        );
+
+                        binding.txtEstadoReportes.setText(
+                                "No se pudieron cargar las estadísticas. HTTP "
+                                        + response.code()
+                        );
+                    }
 
                     return;
                 }
 
+                // Actualizar los datos reales
                 actualizarMetricas(resultado.getData());
 
                 convertirDatosGraficos(resultado.getData());
@@ -440,27 +486,40 @@ public class AdminReportsFragment extends Fragment {
 
                 actualizarGraficoSeleccionado();
 
-                binding.txtEstadoReportes.setVisibility(View.GONE);
+                // Ocultar mensajes anteriores
+                binding.txtEstadoReportes.setVisibility(
+                        View.GONE
+                );
             }
-
 
             @Override
             public void onFailure(
                     @NonNull Call<RptaEstadisticasAdministrador> call,
                     @NonNull Throwable t) {
 
+                consultandoEstadisticas = false;
+
                 if (!isAdded() || binding == null) return;
 
-                binding.btnAplicarFiltros.setEnabled(true);
+                if (!silencioso) {
 
-                binding.txtEstadoReportes.setVisibility(View.VISIBLE);
+                    binding.btnAplicarFiltros.setEnabled(true);
 
-                binding.txtEstadoReportes.setText(
-                        "No se pudo conectar con el servidor"
-                );
+                    binding.txtEstadoReportes.setVisibility(
+                            View.VISIBLE
+                    );
+
+                    binding.txtEstadoReportes.setText(
+                            "No se pudo conectar con el servidor"
+                    );
+                }
+
+                // En actualización silenciosa se conservan
+                // las estadísticas que ya están visibles.
             }
         });
     }
+
 
 
     // =====================================================
@@ -1089,4 +1148,22 @@ public class AdminReportsFragment extends Fragment {
             }
         }
     }
+
+
+    @Override
+    public void onResume() {
+
+        super.onResume();
+
+        refrescoReportes.iniciar();
+    }
+
+    @Override
+    public void onPause() {
+
+        refrescoReportes.detener();
+
+        super.onPause();
+    }
+
 }
