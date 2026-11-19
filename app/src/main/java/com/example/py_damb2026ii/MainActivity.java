@@ -538,13 +538,7 @@ public class MainActivity extends AppCompatActivity {
             }
         }
     }
-    @Override public boolean onCreateOptionsMenu(Menu menu) {
-        getMenuInflater().inflate(R.menu.menu_main, menu); return true;
-    }
-    @Override public boolean onOptionsItemSelected(@NonNull MenuItem item) {
-        if (item.getItemId() == R.id.action_logout) { confirmarSalir(); return true; }
-        return super.onOptionsItemSelected(item);
-    }
+
     @Override public boolean onSupportNavigateUp() {
         return navController != null && NavigationUI.navigateUp(navController, appBarConfiguration)
                 || super.onSupportNavigateUp();

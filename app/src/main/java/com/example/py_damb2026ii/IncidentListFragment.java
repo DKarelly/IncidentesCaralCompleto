@@ -334,9 +334,9 @@ public class IncidentListFragment extends Fragment {
                     ? ""
                     : x.descripcion.toLowerCase(Locale.ROOT);
 
-            String codigo = String.format(
-                    Locale.ROOT, "INC-%03d", x.id
-            ).toLowerCase(Locale.ROOT);
+            String codigo = x.codigo == null
+                    ? ""
+                    : x.codigo.toLowerCase(Locale.ROOT);
 
             String id = String.valueOf(x.id);
 

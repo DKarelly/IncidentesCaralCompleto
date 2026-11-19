@@ -42,7 +42,7 @@ import retrofit2.Response;
 import retrofit2.Retrofit;
 import retrofit2.converter.gson.GsonConverterFactory;
 
-public class IncidentRepository {
+    public class IncidentRepository {
 
     private static IncidentRepository instance;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
@@ -425,6 +425,7 @@ public class IncidentRepository {
             for (IncidenteEntity e : entities) {
                 IncidentEntry entry = new IncidentEntry();
                 entry.id = e.id;
+                entry.codigo = e.codigo;
                 entry.titulo = e.titulo;
                 entry.descripcion = e.descripcion;
                 entry.categoria = e.categoria;
@@ -435,7 +436,9 @@ public class IncidentRepository {
                 entry.tecnico = e.tecnico;
                 entry.solicitante = e.solicitante;
                 entry.sucursal = e.sucursal;
+
                 list.add(entry);
+
             }
         }
         return list;
@@ -447,6 +450,7 @@ public class IncidentRepository {
         for (IncidentEntry e : entries) {
             IncidenteEntity entity = new IncidenteEntity();
             entity.id = e.id;
+            entity.codigo = e.codigo;
             entity.titulo = e.titulo;
             entity.descripcion = e.descripcion;
             entity.categoria = e.categoria;

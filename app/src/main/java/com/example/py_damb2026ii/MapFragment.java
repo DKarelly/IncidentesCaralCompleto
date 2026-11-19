@@ -55,6 +55,9 @@ import android.util.Log;
 import com.example.py_damb2026ii.model.RptaObtenerUbicacionesTecnicos;
 import com.example.py_damb2026ii.network.UbicacionTecnicoEntry;
 import com.example.py_damb2026ii.util.RefrescoPeriodico;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.TimeZone;
 
 public class MapFragment extends Fragment implements OnMapReadyCallback {
 
@@ -447,11 +450,7 @@ public class MapFragment extends Fragment implements OnMapReadyCallback {
                 String incidente = tecnico.incidente != null
                         ? tecnico.incidente : "Sin descripción";
 
-                String codigo = String.format(
-                        Locale.getDefault(),
-                        "INC-%03d",
-                        tecnico.id_incidente
-                );
+                String codigo = obtenerCodigoIncidente(tecnico);
 
                 Marker marker = mMap.addMarker(
                         new com.google.android.gms.maps.model.MarkerOptions()
@@ -550,11 +549,7 @@ public class MapFragment extends Fragment implements OnMapReadyCallback {
 
         UbicacionTecnicoEntry tecnico = tecnicoSeleccionado;
 
-        String codigo = String.format(
-                Locale.getDefault(),
-                "INC-%03d",
-                tecnico.id_incidente
-        );
+        String codigo = obtenerCodigoIncidente(tecnico);
 
         binding.txtNombreSeleccionado.setText(
                 tecnico.tecnico != null
@@ -569,8 +564,7 @@ public class MapFragment extends Fragment implements OnMapReadyCallback {
 
         binding.txtEstadoUbicacion.setText(
                 "Técnico en proceso · GPS actualizado: "
-                        + (tecnico.fecha_actualizacion != null
-                        ? tecnico.fecha_actualizacion : "Disponible")
+                        + formatearFechaGps(tecnico.fecha_actualizacion)
         );
 
         binding.txtIncidentesSucursal.setText(
@@ -1077,5 +1071,86 @@ public class MapFragment extends Fragment implements OnMapReadyCallback {
                     cargarIncidentes();
                 }
             });
+
+    private String obtenerCodigoIncidente(
+            UbicacionTecnicoEntry tecnico) {
+
+        if (tecnico.codigo_incidente != null
+                && !tecnico.codigo_incidente.trim().isEmpty()) {
+
+            return tecnico.codigo_incidente.trim();
+        }
+
+        return "Código no disponible";
+    }
+
+    private String formatearFechaGps(String fechaTexto) {
+
+        if (fechaTexto == null || fechaTexto.trim().isEmpty()) {
+            return "No disponible";
+        }
+
+        Date fecha = null;
+
+        // Formato recibido actualmente desde Flask
+        try {
+            SimpleDateFormat entrada =
+                    new SimpleDateFormat(
+                            "EEE, dd MMM yyyy HH:mm:ss z",
+                            Locale.US
+                    );
+
+            entrada.setLenient(false);
+            fecha = entrada.parse(fechaTexto.trim());
+
+        } catch (Exception ignored) {
+        }
+
+        // Compatibilidad con fechas SQL
+        if (fecha == null) {
+
+            String[] formatos = {
+                    "yyyy-MM-dd HH:mm:ss",
+                    "yyyy-MM-dd'T'HH:mm:ss"
+            };
+
+            for (String patron : formatos) {
+
+                try {
+                    SimpleDateFormat entrada =
+                            new SimpleDateFormat(patron, Locale.US);
+
+                    entrada.setLenient(false);
+                    entrada.setTimeZone(
+                            TimeZone.getTimeZone("America/Lima")
+                    );
+
+                    fecha = entrada.parse(fechaTexto.trim());
+
+                    if (fecha != null) break;
+
+                } catch (Exception ignored) {
+                }
+            }
+        }
+
+        if (fecha == null) {
+            return fechaTexto;
+        }
+
+        SimpleDateFormat salida =
+                new SimpleDateFormat(
+                        "d 'de' MMMM 'de' yyyy, h:mm a",
+                        new Locale("es", "PE")
+                );
+
+        salida.setTimeZone(
+                TimeZone.getTimeZone("America/Lima")
+        );
+
+        return salida.format(fecha)
+                .replace("AM", "a. m.")
+                .replace("PM", "p. m.");
+    }
 
 }

@@ -77,6 +77,7 @@ public class IncidentDetailFragment extends Fragment {
     private SharedPreferences sharedPref;
 
     private int idIncidenteActual = -1;
+    private String codigoIncidenteActual = "";
     private String estadoActual = "";
     private int selectedTecnicoId = -1;
     private int tecnicoOriginalId = -1;
@@ -264,7 +265,9 @@ public class IncidentDetailFragment extends Fragment {
     }
 
     private void mostrarIncidente(RptaDetalleIncidente.Incidente incidente) {
-        binding.detailCode.setText(String.format(Locale.getDefault(), "INC-%03d", incidente.id));
+        binding.detailCode.setText(
+                valorSeguro(incidente.codigo, "Código no disponible")
+        );
         binding.detailTitle.setText(valorSeguro(incidente.titulo, "Sin título"));
         binding.detailDescription.setText(valorSeguro(incidente.descripcion, "Sin descripción"));
         binding.detailSolicitante.setText(valorSeguro(incidente.solicitante, "Sin solicitante"));
@@ -290,6 +293,10 @@ public class IncidentDetailFragment extends Fragment {
         selectedTecnicoId = incidente.id_tecnico != null ? incidente.id_tecnico : -1;
         tecnicoOriginalId = selectedTecnicoId;
         idActivoIncidenteActual = incidente.id_activo;
+
+        codigoIncidenteActual = incidente.codigo != null
+                ? incidente.codigo.trim()
+                : "";
 
 // Mostrar información del activo asociado
         if (incidente.id_activo != null) {
@@ -1723,9 +1730,14 @@ public class IncidentDetailFragment extends Fragment {
     }
 
 
+
+
     private void iniciarServicioGPS() {
 
         if (!isAdded() || idIncidenteActual <= 0) return;
+
+        // Obtener el token de la sesión actual
+        String token = sharedPref.getString("TOKEN_JWT", "");
 
         Intent intent = new Intent(
                 requireContext(),
@@ -1740,8 +1752,13 @@ public class IncidentDetailFragment extends Fragment {
         );
 
         intent.putExtra(
+                UbicacionTecnicoService.EXTRA_CODIGO_INCIDENTE,
+                codigoIncidenteActual
+        );
+
+        intent.putExtra(
                 UbicacionTecnicoService.EXTRA_TOKEN,
-                sharedPref.getString("TOKEN_JWT", "")
+                token
         );
 
         try {
@@ -1766,6 +1783,7 @@ public class IncidentDetailFragment extends Fragment {
             ).show();
         }
     }
+
 
 
     private void detenerServicioGPS() {
@@ -2109,12 +2127,7 @@ public class IncidentDetailFragment extends Fragment {
 
     private void prepararDetalleVacio() {
 
-        binding.detailCode.setText(
-                idIncidenteActual > 0
-                        ? String.format(Locale.getDefault(),
-                        "INC-%03d", idIncidenteActual)
-                        : ""
-        );
+        binding.detailCode.setText("");
 
         binding.detailSubtitle.setText("Cargando información...");
         binding.detailSubtitle.setVisibility(View.VISIBLE);
@@ -2213,11 +2226,7 @@ public class IncidentDetailFragment extends Fragment {
     private void mostrarResumenLocal(IncidenteEntity incidente) {
 
         binding.detailCode.setText(
-                String.format(
-                        Locale.getDefault(),
-                        "INC-%03d",
-                        incidente.id
-                )
+                valorSeguro(incidente.codigo, "Código no disponible")
         );
 
         binding.detailSubtitle.setText(
@@ -2265,6 +2274,10 @@ public class IncidentDetailFragment extends Fragment {
 
         aplicarChipPrioridad(binding.detailPriority, prioridad);
         aplicarChipEstado(binding.detailStatus, estado);
+
+        codigoIncidenteActual = incidente.codigo != null
+                ? incidente.codigo.trim()
+                : "";
 
         // SLA calculado con los datos guardados
         long fecha = SlaHelper.parsearFecha(
