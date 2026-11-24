@@ -64,6 +64,7 @@ public class BranchListFragment extends Fragment {
             ViewGroup container,
             Bundle savedInstanceState) {
 
+        // Inicializar lectura de preferencias locales "USAT_SP"
         sharedPref = requireActivity().getSharedPreferences(
                 "USAT_SP",
                 Context.MODE_PRIVATE
@@ -75,6 +76,7 @@ public class BranchListFragment extends Fragment {
                 false
         );
 
+        // Inicializar cliente HTTP Retrofit con la URL base
         Retrofit retrofit = new Retrofit.Builder()
                 .baseUrl(getString(R.string.dominioWS))
                 .addConverterFactory(GsonConverterFactory.create())
@@ -82,6 +84,7 @@ public class BranchListFragment extends Fragment {
 
         api = retrofit.create(JCPyAnyApi.class);
 
+        // Configurar administradores de diseño LinearLayoutManager para los RecyclerViews
         binding.recyclerViewBranches.setLayoutManager(
                 new LinearLayoutManager(requireContext())
         );
@@ -90,8 +93,8 @@ public class BranchListFragment extends Fragment {
                 new LinearLayoutManager(requireContext())
         );
 
+        // Configurar los listeners de eventos y la pestaña inicial (Sucursales)
         configurarEventos();
-
         mostrarPestana(true);
 
         return binding.getRoot();

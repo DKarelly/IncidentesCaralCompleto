@@ -116,20 +116,21 @@ public class IncidentDetailFragment extends Fragment {
         binding = FragmentIncidentDetailBinding.inflate(inflater, container, false);
         sharedPref = requireActivity().getSharedPreferences("USAT_SP", Context.MODE_PRIVATE);
 
+        // Obtener el ID de incidente pasado por argumentos desde el NavController
         if (getArguments() != null) {
             idIncidenteActual = getArguments().getInt("id_incidente", -1);
         }
 
         prepararDetalleVacio();
 
+        // Configurar botones de acción principales
         binding.btnCambiarEstado.setOnClickListener(v -> mostrarDialogoCambioEstado());
         binding.btnGuardarCambios.setOnClickListener(v -> guardarCambiosAdmin());
         binding.btnCerrarIncidente.setOnClickListener(v -> cerrarIncidenteAdmin());
         binding.btnReabrirIncidente.setOnClickListener(v -> reabrirIncidenteAdmin());
-        binding.btnComoLlegar.setOnClickListener(
-                v -> abrirRutaSucursal()
-        );
+        binding.btnComoLlegar.setOnClickListener(v -> abrirRutaSucursal());
 
+        // Botón para escanear y verificar el código QR del activo asignado al incidente
         binding.btnVerificarEquipo.setOnClickListener(v -> {
             QrHelper.escanearQr(requireContext(), new QrHelper.OnQrScannedListener() {
                 @Override
@@ -141,23 +142,19 @@ public class IncidentDetailFragment extends Fragment {
             });
         });
 
+        // Botones de selección de prioridad (Alta, Media, Baja)
         binding.btnPriorityAlta.setOnClickListener(v -> seleccionarPrioridad("Alta"));
         binding.btnPriorityMedia.setOnClickListener(v -> seleccionarPrioridad("Media"));
         binding.btnPriorityBaja.setOnClickListener(v -> seleccionarPrioridad("Baja"));
 
         if (idIncidenteActual > 0) {
-
-            // Primero consultar datos guardados
+            // 1. Cargar primero la caché local de Room para respuesta rápida
             cargarResumenLocal(idIncidenteActual);
 
-            // Después consultar información actualizada
+            // 2. Consultar el detalle actualizado desde la API Flask
             cargarDetalle(idIncidenteActual);
-
         } else {
-
-            binding.detailTitle.setText(
-                    "No se seleccionó un incidente"
-            );
+            binding.detailTitle.setText("No se seleccionó un incidente");
         }
 
         return binding.getRoot();

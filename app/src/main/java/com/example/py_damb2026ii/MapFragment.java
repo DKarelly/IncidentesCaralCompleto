@@ -116,65 +116,41 @@ public class MapFragment extends Fragment implements OnMapReadyCallback {
                              ViewGroup container,
                              Bundle savedInstanceState) {
 
-        sharedPref = requireActivity().getSharedPreferences(
-                "USAT_SP", Context.MODE_PRIVATE
-        );
+        sharedPref = requireActivity().getSharedPreferences("USAT_SP", Context.MODE_PRIVATE);
 
-        // SEGURIDAD: el mapa es exclusivo del administrador.
-        String rolActual = sharedPref.getString(
-                "USER_ROLE", ""
-        ).trim();
+        // SEGURIDAD: Comprobar permiso de Administrador para ver el mapa
+        String rolActual = sharedPref.getString("USER_ROLE", "").trim();
 
         if (!"Administrador".equalsIgnoreCase(rolActual)) {
-
-            FrameLayout pantallaBloqueada =
-                    new FrameLayout(requireContext());
-
+            FrameLayout pantallaBloqueada = new FrameLayout(requireContext());
             pantallaBloqueada.post(() -> {
-
                 if (!isAdded()) return;
-
-                Snackbar.make(
-                        pantallaBloqueada,
-                        "No tienes permiso para acceder al mapa.",
-                        Snackbar.LENGTH_SHORT
-                ).show();
-
-                NavHostFragment.findNavController(this)
-                        .navigate(R.id.IncidentListFragment);
+                Snackbar.make(pantallaBloqueada, "No tienes permiso para acceder al mapa.", Snackbar.LENGTH_SHORT).show();
+                NavHostFragment.findNavController(this).navigate(R.id.IncidentListFragment);
             });
-
             return pantallaBloqueada;
         }
 
         binding = FragmentMapBinding.inflate(inflater, container, false);
 
-        SupportMapFragment mapFragment =
-                (SupportMapFragment) getChildFragmentManager()
-                        .findFragmentById(R.id.map);
-
+        // Inicializar el SupportMapFragment de Google Maps asíncronamente
+        SupportMapFragment mapFragment = (SupportMapFragment) getChildFragmentManager().findFragmentById(R.id.map);
         if (mapFragment != null) {
             mapFragment.getMapAsync(this);
         }
 
-        // Buscador
+        // Buscador por nombre de sucursal
         binding.etBuscarSucursal.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
 
             @Override
-            public void beforeTextChanged(
-                    CharSequence s, int start, int count, int after) {
-            }
-
-            @Override
-            public void onTextChanged(
-                    CharSequence s, int start, int before, int count) {
-
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
                 filtrarSucursales(s.toString());
             }
 
             @Override
-            public void afterTextChanged(Editable s) {
-            }
+            public void afterTextChanged(Editable s) {}
         });
 
         // Botón para abrir la ubicación

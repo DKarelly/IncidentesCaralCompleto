@@ -104,31 +104,25 @@ public class AddIncidentFragment extends Fragment {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
-
         super.onCreate(savedInstanceState);
 
-        // Seleccionar desde galería
+        // Registro de ActivityResultLauncher para seleccionar fotos desde la Galería
         selectorGaleria = registerForActivityResult(
                 new ActivityResultContracts.GetContent(),
                 uri -> {
-
                     if (uri != null) {
                         agregarFoto(uri);
                     }
                 }
         );
 
-        // Tomar fotografía con cámara
+        // Registro de ActivityResultLauncher para tomar fotos directamente con la Cámara
         tomarFoto = registerForActivityResult(
                 new ActivityResultContracts.TakePicture(),
                 resultado -> {
-
                     if (resultado && fotoTemporal != null) {
-
                         agregarFoto(fotoTemporal);
-
                     } else {
-
                         fotoTemporal = null;
                     }
                 }

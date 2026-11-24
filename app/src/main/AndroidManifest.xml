@@ -2,26 +2,20 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- Permisos de comunicación de red para peticiones HTTP/Retrofit -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
-    <!-- Permisos de ubicacion -->
-    <uses-permission
-        android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- Permisos de ubicación GPS para geolocalización de sucursales y rastreo del técnico -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
-    <uses-permission
-        android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- Permisos para ejecución del servicio de seguimiento GPS en primer plano (Foreground Service) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
 
-    <!-- Servicio de ubicacion en primer plano -->
-    <uses-permission
-        android:name="android.permission.FOREGROUND_SERVICE" />
-
-    <uses-permission
-        android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
-
-    <!-- Notificacion del seguimiento GPS -->
-    <uses-permission
-        android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Permiso para recepción e impresión de notificaciones en Android 13+ (API 33+) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name="com.example.py_damb2026ii.application.UsatApplication"
@@ -34,14 +28,17 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.PY_DAMB2026II">
 
+        <!-- Clave API para renderizar mapas de Google Maps -->
         <meta-data
             android:name="com.google.android.geo.API_KEY"
             android:value="@string/google_maps_key" />
 
+        <!-- Dependencia para el escáner de códigos QR Google ML Kit -->
         <meta-data
             android:name="com.google.mlkit.vision.DEPENDENCIES"
             android:value="barcode_ui" />
 
+        <!-- Actividad de inicio SplashActivity (Actividad LAUNCHER principal) -->
         <activity
             android:name=".SplashActivity"
             android:exported="true"
@@ -52,24 +49,29 @@
             </intent-filter>
         </activity>
 
+        <!-- Actividad principal MainActivity con navegación por fragmentos -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:theme="@style/Theme.PY_DAMB2026II"
             android:windowSoftInputMode="adjustResize">
         </activity>
+
+        <!-- Actividad de inicio de sesión LoginActivity -->
         <activity
             android:name=".LoginActivity"
             android:exported="true"
             android:windowSoftInputMode="adjustResize">
         </activity>
 
+        <!-- Servicio Foreground para el rastreo GPS del técnico en tiempo real -->
         <service
             android:name=".UbicacionTecnicoService"
             android:enabled="true"
             android:exported="false"
             android:foregroundServiceType="location" />
 
+        <!-- Servicio Firebase Cloud Messaging para recepción de notificaciones push -->
         <service
             android:name=".MyFirebaseMessagingService"
             android:exported="false">
@@ -78,19 +80,16 @@
             </intent-filter>
         </service>
 
-
+        <!-- Proveedor seguro de archivos para adjuntar fotos tomadas con la cámara -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
             android:exported="false"
             android:grantUriPermissions="true">
-
             <meta-data
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
-
         </provider>
-
 
     </application>
 

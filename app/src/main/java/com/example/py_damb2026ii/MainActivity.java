@@ -40,29 +40,35 @@ import androidx.core.content.ContextCompat;
 
 /**
  * MainActivity
- * Actividad principal con barra de navegación inferior (BottomNavigationView / custom bar) y NavController.
- * Administra el control de acceso según el rol del usuario (Administrador, Técnico, Solicitante),
- * la barra flotante de avisos sin conexión, el contador periódico de alertas no leídas y
- * la redirección de notificaciones push FCM hacia el detalle de incidentes.
+ * Actividad principal contenedora de la interfaz con barra de navegación inferior personalizada y Jetpack NavController.
+ * Administra el control de visibilidad por rol (Administrador, Técnico, Solicitante), el monitor de red offline,
+ * el contador periódico de alertas no leídas y la redirección de notificaciones push FCM hacia el detalle de incidentes.
  */
 public class MainActivity extends AppCompatActivity {
 
-    private ActivityMainBinding binding;
-    private NavController navController;
-    private AppBarConfiguration appBarConfiguration;
-    private SharedPreferences prefs;
+    private ActivityMainBinding binding; // Objeto de ViewBinding de la actividad
+    private NavController navController; // Controlador de navegación de Jetpack Navigation
+    private AppBarConfiguration appBarConfiguration; // Configuración del mapa de navegación de la barra superior
+    private SharedPreferences prefs; // Almacenamiento local de preferencias "USAT_SP"
 
-    // Timer periódico de refresco del contador de notificaciones no leídas
+    // Temporizador para consultar el número de notificaciones sin leer cada 30 segundos
     private final RefrescoPeriodico refrescoContador =
             new RefrescoPeriodico(30000, this::actualizarContadorAlertas);
 
-    /** Resalta visualmente el botón seleccionado en la barra de navegación inferior. */
+    /**
+     * Resalta visualmente el botón seleccionado en la barra de navegación inferior personalizada.
+     * @param boton Contenedor ViewGroup del botón de navegación.
+     * @param seleccionado Estado booleano de selección.
+     */
     private void resaltarBotonNav(ViewGroup boton, boolean seleccionado) {
+        // Establecer el estado de selección
         boton.setSelected(seleccionado);
         boton.setBackgroundResource(seleccionado ? R.drawable.bg_nav_selected : 0);
 
+        // Definir color activo/inactivo
         int color = ContextCompat.getColor(this, seleccionado ? R.color.colorPrimaryDark : R.color.textSecondary);
 
+        // Recorrer los componentes del botón para aplicar color y estilo
         for (int i = 0; i < boton.getChildCount(); i++) {
             View hijo = boton.getChildAt(i);
             if (hijo instanceof TextView) {
@@ -89,18 +95,21 @@ public class MainActivity extends AppCompatActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // Desactivar ajuste automático de ventanas para personalizar barras del sistema
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
 
+        // Configurar colores de la barra de estado y barra de navegación
         getWindow().setStatusBarColor(getColor(R.color.screenBackgroundColor));
         getWindow().setNavigationBarColor(getColor(R.color.softBlue));
         getWindow().getDecorView().setSystemUiVisibility(
                 View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         );
 
+        // Inflar el diseño de la actividad con ViewBinding
         binding = ActivityMainBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
 
-        // Ajustar Insets para respetar barras del sistema
+        // Ajustar paddings para evitar solapamiento con barras de estado/navegación del teléfono
         ViewCompat.setOnApplyWindowInsetsListener(binding.getRoot(), (view, windowInsets) -> {
             Insets systemBars = windowInsets.getInsets(
                     WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
@@ -112,12 +121,14 @@ public class MainActivity extends AppCompatActivity {
         ViewCompat.requestApplyInsets(binding.getRoot());
         prefs = getSharedPreferences("USAT_SP", Context.MODE_PRIVATE);
 
-        // Suscribirse al monitor de red para mostrar banner offline y sincronizar pendientes
+        // Suscribirse al monitor de red reactivo para controlar el banner offline y disparar sincronización
         com.example.py_damb2026ii.util.NetworkMonitor networkMonitor = new com.example.py_damb2026ii.util.NetworkMonitor(this);
         networkMonitor.observe(this, isConnected -> {
             if (binding != null && binding.bannerOffline != null) {
+                // Mostrar el banner rojo si está sin conexión
                 binding.bannerOffline.setVisibility(isConnected ? View.GONE : View.VISIBLE);
             }
+            // Si la conexión retorna, sincronizar automáticamente solicitudes offline
             if (Boolean.TRUE.equals(isConnected)) {
                 String token = prefs.getString("TOKEN_JWT", "");
                 String userCacheId = prefs.getString("USER_NAME", "");
@@ -134,6 +145,7 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
+        // Verificar que exista una sesión JWT activa
         if (prefs.getString("TOKEN_JWT", "").isEmpty()) {
             salir();
             return;
@@ -141,6 +153,7 @@ public class MainActivity extends AppCompatActivity {
 
         setSupportActionBar(binding.toolbar);
 
+        // Configurar NavController asignado al NavHostFragment
         NavHostFragment host = (NavHostFragment) getSupportFragmentManager().findFragmentById(R.id.nav_host_fragment_content_main);
         if (host == null) return;
 
@@ -148,7 +161,7 @@ public class MainActivity extends AppCompatActivity {
         String rol = prefs.getString("USER_ROLE", "").trim();
         boolean esAdministradorEmpresa = "Administrador".equalsIgnoreCase(rol);
 
-        // Configuración de visibilidad de menús según rol
+        // Control de permisos visuales: Reportes, Mapa y Gestión son exclusivos de Administrador
         binding.navReports.setVisibility(esAdministradorEmpresa ? View.VISIBLE : View.GONE);
         binding.navReports.setEnabled(esAdministradorEmpresa);
         binding.navReports.setClickable(esAdministradorEmpresa);
@@ -158,6 +171,7 @@ public class MainActivity extends AppCompatActivity {
         binding.navManagement.setEnabled(esAdministradorEmpresa);
         binding.navManagement.setClickable(esAdministradorEmpresa);
 
+        // Definir los destinos superiores de la navegación
         appBarConfiguration = new AppBarConfiguration.Builder(
                 R.id.IncidentListFragment, R.id.MapFragment, R.id.AlertsFragment,
                 R.id.AdminReportsFragment, R.id.ProfileFragment, R.id.BranchListFragment
@@ -165,7 +179,7 @@ public class MainActivity extends AppCompatActivity {
 
         NavigationUI.setupActionBarWithNavController(this, navController, appBarConfiguration);
 
-        // NAVEGACIÓN BOTTOM BAR
+        // Configurar clics de la barra de navegación inferior
         binding.navIncidents.setOnClickListener(v -> volverAIncidentes());
         binding.navMap.setOnClickListener(v -> {
             if (!esAdministradorEmpresa) return;
@@ -187,10 +201,10 @@ public class MainActivity extends AppCompatActivity {
         });
         binding.navProfile.setOnClickListener(v -> abrirPerfil());
 
-        // Botón Flotante (+) exclusivo para crear incidentes
+        // Botón flotante (+) exclusivo del usuario Solicitante para registrar incidentes
         binding.fab.setOnClickListener(v -> navController.navigate(R.id.AddIncidentFragment));
 
-        // Listener de cambio de pantalla para actualizar Toolbar, BottomBar y FAB
+        // Listener de cambios de pantalla para ajustar Toolbar, BottomBar y FAB dinámicamente
         navController.addOnDestinationChangedListener((controller, destination, arguments) -> {
             int id = destination.getId();
 
@@ -201,18 +215,21 @@ public class MainActivity extends AppCompatActivity {
             boolean enGestion = id == R.id.BranchListFragment;
             boolean enReportes = id == R.id.AdminReportsFragment;
 
+            // Actualizar estilo visual de la pestaña activa
             resaltarBotonNav(binding.navIncidents, enListado);
             resaltarBotonNav(binding.navMap, enMapa);
             resaltarBotonNav(binding.navManagement, enGestion);
             resaltarBotonNav(binding.navReports, enReportes);
             resaltarBotonNav(binding.navProfile, enPerfil);
 
+            // Ajustar visibilidad de barras superiores e inferiores
             binding.toolbar.setVisibility((enListado || enMapa || enGestion || enAlertas || enReportes) ? View.GONE : View.VISIBLE);
             binding.bottomBar.setVisibility((enListado || enPerfil || enMapa || enGestion || enAlertas || enReportes) ? View.VISIBLE : View.GONE);
 
             boolean solicitante = "Solicitante".equalsIgnoreCase(prefs.getString("USER_ROLE", ""));
             binding.fab.setVisibility(enListado && solicitante ? View.VISIBLE : View.GONE);
 
+            // Ajustar el título en la Toolbar superior según el fragmento actual
             if (!enListado) {
                 String titulo;
                 if (id == R.id.MapFragment) titulo = "Mapa de empresas";
@@ -234,6 +251,7 @@ public class MainActivity extends AppCompatActivity {
         procesarIntentNotificacion(getIntent());
     }
 
+    /** Regresa al listado principal de incidentes si se está en otra pantalla. */
     private void volverAIncidentes() {
         if (navController.getCurrentDestination() != null && navController.getCurrentDestination().getId() != R.id.IncidentListFragment) {
             navController.popBackStack(R.id.IncidentListFragment, false);
@@ -244,6 +262,7 @@ public class MainActivity extends AppCompatActivity {
         confirmarSalir();
     }
 
+    /** Muestra diálogo de confirmación para salir de la aplicación. */
     private void confirmarSalir() {
         new AlertDialog.Builder(this).setTitle("Cerrar sesión")
                 .setMessage("¿Deseas salir de IncidentApp?")
@@ -287,7 +306,7 @@ public class MainActivity extends AppCompatActivity {
         procesarIntentNotificacion(intent);
     }
 
-    /** Procesa notificaciones al tocar avisos push redirigiendo a la pantalla de detalle. */
+    /** Procesa notificaciones al tocar avisos push redirigiendo a la pantalla de detalle del incidente. */
     private void procesarIntentNotificacion(Intent intent) {
         if (intent == null || navController == null) return;
         int idIncidente = intent.getIntExtra("id_incidente", -1);
@@ -324,13 +343,14 @@ public class MainActivity extends AppCompatActivity {
         return navController != null && NavigationUI.navigateUp(navController, appBarConfiguration) || super.onSupportNavigateUp();
     }
 
+    /** Navega hacia la pantalla de perfil del usuario. */
     private void abrirPerfil() {
         if (navController.getCurrentDestination() != null && navController.getCurrentDestination().getId() != R.id.ProfileFragment) {
             navController.navigate(R.id.ProfileFragment);
         }
     }
 
-    /** Consulta asíncrona a la API para actualizar el indicador flotante de alertas pendientes. */
+    /** Consulta asíncrona a la API para actualizar el indicador flotante (badge) de alertas pendientes. */
     public void actualizarContadorAlertas() {
         if (prefs == null) return;
         TextView badge = findViewById(R.id.txt_alerts_badge);
@@ -377,6 +397,6 @@ public class MainActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         actualizarContadorAlertas();
-        refrescoContador.iniciar();
+        refrescoContador.iniciar(); // Iniciar timer de 30 segundos
     }
 }

@@ -61,6 +61,7 @@ public class IncidentCardRecyclerViewAdapter extends RecyclerView.Adapter<Incide
 
         IncidentEntry incident = incidentList.get(position);
 
+        // Si es un incidente creado offline (ID negativo -id), mostrar tarjeta especial offline
         if (incident.id < 0) {
             holder.incidentCode.setText("OFFLINE");
             holder.incidentTitle.setText(valorSeguro(incident.titulo));
@@ -76,6 +77,7 @@ public class IncidentCardRecyclerViewAdapter extends RecyclerView.Adapter<Incide
             aplicarChipPrioridad(holder.incidentPriorityChip, incident.prioridad);
             aplicarChipEstado(holder.incidentStatusChip, incident.estado);
 
+            // Al pulsar sobre la tarjeta offline, reintentar la sincronización manual
             holder.itemView.setOnClickListener(v -> {
                 Context ctx = v.getContext();
                 android.content.SharedPreferences prefs = ctx.getSharedPreferences("USAT_SP", Context.MODE_PRIVATE);
@@ -90,9 +92,8 @@ public class IncidentCardRecyclerViewAdapter extends RecyclerView.Adapter<Incide
                 );
             });
         } else {
-            holder.incidentCode.setText(
-                    valorSeguro(incident.codigo, "Código no disponible")
-            );
+            // Incidente regular recibido del servidor
+            holder.incidentCode.setText(valorSeguro(incident.codigo, "Código no disponible"));
             holder.incidentTitle.setText(valorSeguro(incident.titulo));
             holder.incidentDate.setText(formatearFechaCliente(incident.fecha_registro));
             holder.incidentTecnico.setText(valorSeguro(incident.tecnico, "Sin asignar"));
@@ -100,21 +101,17 @@ public class IncidentCardRecyclerViewAdapter extends RecyclerView.Adapter<Incide
             holder.incidentPriorityChip.setText(valorSeguro(incident.prioridad, "Media"));
             holder.incidentStatusChip.setText(valorSeguro(incident.estado, "Abierto"));
 
-
             holder.incidentTitle.setTypeface(Typeface.DEFAULT_BOLD);
 
             aplicarChipPrioridad(holder.incidentPriorityChip, incident.prioridad);
             aplicarChipEstado(holder.incidentStatusChip, incident.estado);
             aplicarSla(holder, incident);
 
+            // Al pulsar sobre la tarjeta, navegar hacia el fragmento de detalle del incidente
             holder.itemView.setOnClickListener(v -> {
                 Bundle args = new Bundle();
                 args.putInt("id_incidente", incident.id);
-
-                Navigation.findNavController(v).navigate(
-                        R.id.IncidentDetailFragment,
-                        args
-                );
+                Navigation.findNavController(v).navigate(R.id.IncidentDetailFragment, args);
             });
         }
     }

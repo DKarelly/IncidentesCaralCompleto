@@ -44,27 +44,42 @@ import retrofit2.converter.gson.GsonConverterFactory;
 
 /**
  * IncidentRepository
- * Repositorio central de datos que implementa el patrón de fuente única de la verdad (Single Source of Truth).
- * Gestiona la carga estratégica: 1º emite la caché local desde Room en segundo plano, 2º sincroniza con la API Retrofit,
- * y en caso de error de red conserva los datos en caché (modo offline).
- * También administra la cola de sincronización automática de incidentes pendientes guardados offline.
+ * Repositorio central de datos que aplica la arquitectura MVVM e implementa
+ * el patrón de Fuente Única de la Verdad (Single Source of Truth).
+ * 
+ * Flujo de trabajo principal:
+ * 1. Muestra primero los datos de la base de datos local Room (sin esperar Internet).
+ * 2. Realiza la consulta remota con Retrofit a la API Flask.
+ * 3. Si la API responde con éxito, actualiza la base de datos local Room y refresca la pantalla.
+ * 4. Si no hay conexión (offline), se mantiene con los datos locales y permite guardar registros offline.
+ * 5. Sincroniza automáticamente los incidentes creados offline apenas retorna la señal de Internet.
  */
 public class IncidentRepository {
 
+    // Instancia Singleton única del repositorio
     private static IncidentRepository instance;
+
+    // Hilo secundario para consultas a Room y operaciones de archivo en disco sin congelar la pantalla
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
+
+    // Manejador del hilo principal (UI Thread) para entregar respuestas a la interfaz de usuario
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
+
+    // Bandera atómica anti-concurrencia para asegurar que no se ejecuten dos sincronizaciones en paralelo
     private final AtomicBoolean isSyncing = new AtomicBoolean(false);
 
+    /** Interfaz de respuesta genérica para enviar resultados de datos a los ViewModels y Fragmentos. */
     public interface RepositoryCallback<T> {
         void onDataLoaded(T data, boolean isFromCache, String errorMessage);
         void onHttpError(int code);
     }
 
+    /** Interfaz de callback para notificar cuántas solicitudes offline se enviaron al servidor. */
     public interface SyncCallback {
         void onSyncCompleted(int syncedCount, String extraMessage);
     }
 
+    /** Retorna la instancia estática Singleton del Repositorio. */
     public static synchronized IncidentRepository getInstance() {
         if (instance == null) {
             instance = new IncidentRepository();
@@ -72,21 +87,35 @@ public class IncidentRepository {
         return instance;
     }
 
+    /**
+     * Carga la lista de incidentes combinando la caché local de Room con la API remota de Retrofit.
+     * 
+     * @param context Contexto de la aplicación.
+     * @param jwt Token JWT firmado del usuario.
+     * @param userCacheId Identificador del usuario para filtrar su caché.
+     * @param callback Respuesta que notifica los datos a la pantalla.
+     */
     public void cargarIncidentes(Context context, String jwt, String userCacheId, RepositoryCallback<List<IncidentEntry>> callback) {
         if (context == null) return;
         Context appContext = context.getApplicationContext();
 
+        // PASO 1: Ejecutar consulta en segundo plano para leer datos locales de Room
         executor.execute(() -> {
+            // Leer incidentes almacenados en la base de datos SQLite local
             List<IncidenteEntity> cached = AppDatabase.getInstance(appContext)
                     .incidenteDao().getIncidentesPorUsuario(userCacheId);
+
+            // Leer incidentes pendientes de envío creados en modo offline
             List<SolicitudPendienteEntity> pendientes = AppDatabase.getInstance(appContext)
                     .solicitudPendienteDao().getPendientesPorUsuario(userCacheId);
 
+            // Combinar ambos listados y enviar inmediatamente a la UI (pantalla rápida)
             List<IncidentEntry> entries = mapearEntitiesYPendientesAEntries(cached, pendientes);
             if (!entries.isEmpty() && callback != null) {
                 mainHandler.post(() -> callback.onDataLoaded(entries, true, null));
             }
 
+            // PASO 2: Iniciar la petición HTTP en red hacia la API REST en PythonAnywhere
             JCPyAnyApi api = new Retrofit.Builder()
                     .baseUrl(appContext.getString(R.string.dominioWS))
                     .addConverterFactory(GsonConverterFactory.create())
@@ -96,6 +125,7 @@ public class IncidentRepository {
             api.obtenerIncidentes("JWT " + jwt).enqueue(new Callback<RptaObtenerIncidentes>() {
                 @Override
                 public void onResponse(@NonNull Call<RptaObtenerIncidentes> call, @NonNull Response<RptaObtenerIncidentes> response) {
+                    // Si la sesión expiró (HTTP 401), notificar error de autenticación
                     if (response.code() == 401) {
                         if (callback != null) {
                             mainHandler.post(() -> callback.onHttpError(401));
@@ -103,6 +133,7 @@ public class IncidentRepository {
                         return;
                     }
 
+                    // Si el servidor falla o devuelve un error, conservar los datos locales de Room
                     if (!response.isSuccessful() || response.body() == null || response.body().getCode() != 1 || response.body().getData() == null) {
                         if (callback != null) {
                             mainHandler.post(() -> callback.onDataLoaded(entries, true, "HTTP " + response.code()));
@@ -110,16 +141,21 @@ public class IncidentRepository {
                         return;
                     }
 
+                    // PASO 3: Servidor responde con éxito -> Actualizar la base de datos local Room
                     List<IncidentEntry> apiData = response.body().getData();
                     executor.execute(() -> {
                         List<IncidenteEntity> newEntities = mapearEntriesAEntities(apiData, userCacheId);
+                        
+                        // Reemplazar caché del usuario con los datos frescos del servidor
                         AppDatabase.getInstance(appContext).incidenteDao().deleteByUsuario(userCacheId);
                         AppDatabase.getInstance(appContext).incidenteDao().insertAll(newEntities);
 
+                        // Volver a combinar con las solicitudes pendientes locales
                         List<SolicitudPendienteEntity> p = AppDatabase.getInstance(appContext)
                                 .solicitudPendienteDao().getPendientesPorUsuario(userCacheId);
                         List<IncidentEntry> combined = mapearEntitiesYPendientesAEntries(newEntities, p);
 
+                        // Entregar los datos frescos a la interfaz en el hilo principal
                         if (callback != null) {
                             mainHandler.post(() -> callback.onDataLoaded(combined, false, null));
                         }
@@ -128,6 +164,7 @@ public class IncidentRepository {
 
                 @Override
                 public void onFailure(@NonNull Call<RptaObtenerIncidentes> call, @NonNull Throwable t) {
+                    // PASO 4: Fallo de red (offline) -> Notificar que se conservan los datos en caché de Room
                     if (callback != null) {
                         mainHandler.post(() -> callback.onDataLoaded(entries, true, "Sin conexión con el servidor"));
                     }
@@ -136,6 +173,10 @@ public class IncidentRepository {
         });
     }
 
+    /**
+     * Registra un nuevo incidente enviándolo como solicitud Multipart con fotografías.
+     * Si no hay Internet, guarda la solicitud en Room de forma transparente para su envío automático posterior.
+     */
     public void registrarIncidente(Context context, String jwt, String idUsuario,
                                    String titulo, String descripcion, String categoria, String prioridad,
                                    int idSucursal, Integer idActivo, String codigoQrActivo, List<Uri> fotos,
@@ -149,6 +190,7 @@ public class IncidentRepository {
                 .build()
                 .create(JCPyAnyApi.class);
 
+        // Construir los campos del formulario form-data como RequestBody
         Map<String, RequestBody> campos = new HashMap<>();
         MediaType tipoTexto = MediaType.parse("text/plain");
         campos.put("titulo", RequestBody.create(tipoTexto, titulo));
@@ -160,8 +202,10 @@ public class IncidentRepository {
             campos.put("id_activo", RequestBody.create(tipoTexto, String.valueOf(idActivo)));
         }
 
+        // Convertir los archivos de imagen a partes MultipartBody.Part
         List<MultipartBody.Part> partesFotos = crearPartesFotosFromUris(appContext, fotos);
 
+        // Enviar petición POST multipart al servidor
         api.insertarIncidente("JWT " + jwt, campos, partesFotos).enqueue(new Callback<RptaInsertarIncidente>() {
             @Override
             public void onResponse(@NonNull Call<RptaInsertarIncidente> call, @NonNull Response<RptaInsertarIncidente> response) {
@@ -185,6 +229,7 @@ public class IncidentRepository {
                     return;
                 }
 
+                // Registro exitoso en el servidor
                 final RptaInsertarIncidente body = response.body();
                 if (callback != null) {
                     mainHandler.post(() -> callback.onDataLoaded(body, false, null));
@@ -193,6 +238,7 @@ public class IncidentRepository {
 
             @Override
             public void onFailure(@NonNull Call<RptaInsertarIncidente> call, @NonNull Throwable t) {
+                // REGISTRO OFFLINE: Si falla la conexión de red, guardar localmente en Room
                 executor.execute(() -> {
                     guardarOffline(appContext, idUsuario, titulo, descripcion, categoria, prioridad, idSucursal, idActivo, codigoQrActivo, fotos);
                     if (callback != null) {
@@ -203,15 +249,18 @@ public class IncidentRepository {
         });
     }
 
+    /** Guarda una solicitud de incidente en Room y copia sus fotografías al disco privado de la app. */
     private void guardarOffline(Context context, String idUsuario, String titulo, String descripcion,
                                 String categoria, String prioridad, int idSucursal, Integer idActivo, String codigoQrActivo, List<Uri> fotos) {
         try {
+            // Crear la carpeta "pendientes" en el almacenamiento interno privado de la aplicación
             File dir = new File(context.getFilesDir(), "pendientes");
             if (!dir.exists()) dir.mkdirs();
 
             String rutaFoto1 = null;
             String rutaFoto2 = null;
 
+            // Copiar las fotografías desde sus URIs temporales a archivos físicos locales
             if (fotos != null && !fotos.isEmpty()) {
                 rutaFoto1 = copiarFotoALocal(context, dir, fotos.get(0), 1);
                 if (fotos.size() > 1) {
@@ -219,6 +268,7 @@ public class IncidentRepository {
                 }
             }
 
+            // Construir la entidad de solicitud pendiente para Room
             SolicitudPendienteEntity entity = new SolicitudPendienteEntity();
             entity.titulo = titulo;
             entity.descripcion = descripcion;
@@ -233,13 +283,15 @@ public class IncidentRepository {
             entity.fecha_creacion = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(new Date());
             entity.estado = "Pendiente";
 
+            // Insertar en la tabla solicitudes_pendientes de Room
             AppDatabase.getInstance(context).solicitudPendienteDao().insert(entity);
-            Log.d("USAT_APP", "Incidente guardado en Room de forma offline");
+            Log.d("USAT_APP", "Incidente guardado en Room de forma offline correctamente");
         } catch (Exception e) {
             Log.e("USAT_APP", "Error guardando incidente offline: " + e.getMessage());
         }
     }
 
+    /** Copia los bytes de una foto desde su Uri a un archivo físico .jpg en el directorio interno. */
     private String copiarFotoALocal(Context context, File dir, Uri uri, int indice) {
         try {
             File dest = new File(dir, "pending_" + System.currentTimeMillis() + "_" + indice + ".jpg");
@@ -259,8 +311,14 @@ public class IncidentRepository {
         }
     }
 
+    /**
+     * Sincroniza automáticamente los incidentes guardados en modo offline con el servidor backend
+     * cuando se detecta el restablecimiento de la conexión a Internet.
+     */
     public void sincronizarPendientes(Context context, String jwt, String idUsuario, SyncCallback callback) {
         if (context == null || jwt == null || jwt.isEmpty() || idUsuario == null || idUsuario.isEmpty()) return;
+        
+        // Evitar ejecuciones duplicadas simultáneas
         if (!isSyncing.compareAndSet(false, true)) {
             Log.d("USAT_APP", "Sincronización ya está en curso, omitiendo ejecución simultánea.");
             return;
@@ -274,9 +332,10 @@ public class IncidentRepository {
             String warningMsg = null;
 
             try {
-                // Resetear cualquier solicitud atascada en "Enviando"
+                // Desbloquear solicitudes que hayan quedado atascadas en estado "Enviando"
                 AppDatabase.getInstance(appContext).solicitudPendienteDao().resetearEnviando();
 
+                // Consultar las solicitudes pendientes registradas por este usuario
                 List<SolicitudPendienteEntity> pendientes = AppDatabase.getInstance(appContext)
                         .solicitudPendienteDao().getPendientesPorUsuario(idUsuario);
 
@@ -293,10 +352,11 @@ public class IncidentRepository {
                         .build()
                         .create(JCPyAnyApi.class);
 
+                // Recorrer y enviar cada solicitud pendiente una a una
                 for (SolicitudPendienteEntity sol : pendientes) {
                     AppDatabase.getInstance(appContext).solicitudPendienteDao().actualizarEstado(sol.id, "Enviando");
 
-                    // Si hay un código QR de activo guardado offline pero no id_activo, consultar primero al servidor
+                    // Si tenía un código QR escaneado offline sin ID de activo, consultar primero al servidor
                     if (sol.codigo_qr_activo != null && !sol.codigo_qr_activo.trim().isEmpty() && sol.id_activo == null) {
                         try {
                             Log.d("USAT_APP", "Consultando activo QR offline: " + sol.codigo_qr_activo);
@@ -319,6 +379,7 @@ public class IncidentRepository {
                         }
                     }
 
+                    // Construir mapa de campos form-data
                     Map<String, RequestBody> campos = new HashMap<>();
                     MediaType tipoTexto = MediaType.parse("text/plain");
                     campos.put("titulo", RequestBody.create(tipoTexto, sol.titulo));
@@ -330,6 +391,7 @@ public class IncidentRepository {
                         campos.put("id_activo", RequestBody.create(tipoTexto, String.valueOf(sol.id_activo)));
                     }
 
+                    // Reconstruir las partes de fotografías desde los archivos locales en disco
                     List<MultipartBody.Part> partesFotos = new ArrayList<>();
                     if (sol.ruta_foto1 != null) {
                         File f1 = new File(sol.ruta_foto1);
@@ -359,6 +421,7 @@ public class IncidentRepository {
 
                         if (res.isSuccessful() && res.body() != null && res.body().getCode() == 1) {
                             Log.d("USAT_APP", "Solicitud id=" + sol.id + " enviada correctamente. Eliminando de Room.");
+                            // Limpiar archivos de foto locales y eliminar registro de Room
                             if (sol.ruta_foto1 != null) new File(sol.ruta_foto1).delete();
                             if (sol.ruta_foto2 != null) new File(sol.ruta_foto2).delete();
                             AppDatabase.getInstance(appContext).solicitudPendienteDao().deleteById(sol.id);
@@ -376,9 +439,11 @@ public class IncidentRepository {
                     }
                 }
             } finally {
+                // Liberar la bandera de sincronización de forma segura
                 isSyncing.set(false);
             }
 
+            // Notificar al hilo principal la cantidad de incidentes sincronizados con éxito
             if (syncedCount > 0 && callback != null) {
                 final int finalCount = syncedCount;
                 final String finalWarn = warningMsg;
@@ -387,6 +452,7 @@ public class IncidentRepository {
         });
     }
 
+    /** Convierte una lista de URIs en partes de formulario Multipart. */
     private List<MultipartBody.Part> crearPartesFotosFromUris(Context context, List<Uri> uris) {
         List<MultipartBody.Part> partes = new ArrayList<>();
         if (uris == null) return partes;
@@ -408,13 +474,17 @@ public class IncidentRepository {
         return partes;
     }
 
+    /**
+     * Mapea y combina la lista de entidades en caché con las solicitudes pendientes locales,
+     * asignando IDs negativos a los pendientes para mostrarlos arriba en la lista con su etiqueta especial.
+     */
     private List<IncidentEntry> mapearEntitiesYPendientesAEntries(List<IncidenteEntity> entities, List<SolicitudPendienteEntity> pendientes) {
         List<IncidentEntry> list = new ArrayList<>();
 
         if (pendientes != null) {
             for (SolicitudPendienteEntity p : pendientes) {
                 IncidentEntry entry = new IncidentEntry();
-                entry.id = -p.id;
+                entry.id = -p.id; // Asignar ID negativo para diferenciarlo de incidentes remotos
                 entry.titulo = p.titulo;
                 entry.descripcion = p.descripcion;
                 entry.categoria = p.categoria;
@@ -445,12 +515,12 @@ public class IncidentRepository {
                 entry.sucursal = e.sucursal;
 
                 list.add(entry);
-
             }
         }
         return list;
     }
 
+    /** Mapea objetos DTO devueltos por la red a objetos de entidad local de Room. */
     private List<IncidenteEntity> mapearEntriesAEntities(List<IncidentEntry> entries, String userCacheId) {
         List<IncidenteEntity> list = new ArrayList<>();
         if (entries == null) return list;
