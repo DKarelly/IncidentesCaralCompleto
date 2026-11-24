@@ -24,12 +24,21 @@ import retrofit2.Response;
 import retrofit2.Retrofit;
 import retrofit2.converter.gson.GsonConverterFactory;
 
+/**
+ * MyFirebaseMessagingService
+ * Servicio en segundo plano para el manejo de notificaciones push de Firebase Cloud Messaging (FCM).
+ * Administra la generación/actualización de tokens de dispositivo y procesa mensajes data-only
+ * mostrando notificaciones locales interactivas que redirigen al detalle del incidente.
+ */
 public class MyFirebaseMessagingService extends FirebaseMessagingService {
 
+    /**
+     * Invocado cuando Firebase genera un nuevo token FCM para el dispositivo.
+     */
     @Override
     public void onNewToken(@NonNull String token) {
         super.onNewToken(token);
-        Log.d("FCM_TOKEN", "Nuevo token FCM: " + token);
+        Log.d("FCM_TOKEN", "Nuevo token FCM recibido: " + token);
 
         SharedPreferences prefs = getSharedPreferences("USAT_SP", Context.MODE_PRIVATE);
         prefs.edit().putString("FCM_TOKEN", token).apply();
@@ -40,6 +49,9 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
         }
     }
 
+    /**
+     * Registra el token FCM en el servidor backend Flask vinculado a la cuenta del usuario.
+     */
     private void enviarTokenServidor(String jwt, String fcmToken) {
         JCPyAnyApi api = new Retrofit.Builder()
                 .baseUrl(getString(R.string.dominioWS))
@@ -67,6 +79,11 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
         });
     }
 
+    /**
+     * Invocado al recibir una notificación push de FCM.
+     * Procesa la carga útil "data", construye un PendingIntent con el ID del incidente y muestra
+     * una notificación local en el canal de alta prioridad "incidentes".
+     */
     @Override
     public void onMessageReceived(@NonNull RemoteMessage remoteMessage) {
         super.onMessageReceived(remoteMessage);
@@ -89,10 +106,12 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
         } catch (NumberFormatException ignored) {}
 
         SharedPreferences prefs = getSharedPreferences("USAT_SP", Context.MODE_PRIVATE);
+        // Si no hay sesión activa, guardar el id de incidente pendiente para redirigir tras el login
         if (prefs.getString("TOKEN_JWT", "").isEmpty() && idIncidente > 0) {
             prefs.edit().putInt("PENDING_INCIDENT_ID", idIncidente).apply();
         }
 
+        // Construir Intent de navegación hacia MainActivity
         Intent intent = new Intent(this, MainActivity.class);
         intent.putExtra("id_incidente", idIncidente);
         intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
@@ -104,6 +123,7 @@ public class MyFirebaseMessagingService extends FirebaseMessagingService {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
 
+        // Construir la notificación flotante con prioridad ALTA
         NotificationCompat.Builder builder = new NotificationCompat.Builder(this, "incidentes")
                 .setSmallIcon(R.drawable.usat_app_logo)
                 .setContentTitle(titulo)

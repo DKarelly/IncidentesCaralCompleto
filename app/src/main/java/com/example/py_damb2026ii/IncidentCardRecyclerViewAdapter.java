@@ -23,6 +23,12 @@ import java.util.List;
 import java.util.ArrayList;
 import com.example.py_damb2026ii.util.SlaHelper;
 
+/**
+ * IncidentCardRecyclerViewAdapter
+ * Adaptador de RecyclerView para renderizar tarjetas de incidentes en el listado.
+ * Muestra código del incidente, título, fecha, prioridad, estado y etiquetas visuales.
+ * Soporta elementos pendientes de sincronización offline con botón de reintento.
+ */
 public class IncidentCardRecyclerViewAdapter extends RecyclerView.Adapter<IncidentCardViewHolder> {
 
     private final List<IncidentEntry> incidentList = new ArrayList<>();

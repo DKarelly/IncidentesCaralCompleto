@@ -23,6 +23,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
+/**
+ * SplashActivity
+ * Pantalla de bienvenida animada (~3.5 seg) que se muestra al abrir la app.
+ * Ejecuta animaciones de olas, caída de tickets y revela el logo principal.
+ * Redirige automáticamente a MainActivity (si hay sesión activa) o a LoginActivity.
+ */
 public class SplashActivity extends AppCompatActivity {
 
     private ActivitySplashBinding binding;
@@ -39,6 +45,7 @@ public class SplashActivity extends AppCompatActivity {
         iniciarAnimacion();
     }
 
+    /** Secuencia principal de animaciones de la pantalla de bienvenida. */
     private void iniciarAnimacion() {
         binding.waveView.startWaveAnimation(2200);
 
@@ -50,6 +57,7 @@ public class SplashActivity extends AppCompatActivity {
         handler.postDelayed(finishRunnable, 3500);
     }
 
+    /** Genera la animación aleatoria de tickets cayendo con rebote y transparencia. */
     private void crearTicketsCayendo(int cantidad) {
         DisplayMetrics metrics = getResources().getDisplayMetrics();
         int screenWidth = metrics.widthPixels;
@@ -99,6 +107,7 @@ public class SplashActivity extends AppCompatActivity {
         }
     }
 
+    /** Animación de aparición (escala + opacidad) del logo y los títulos. */
     private void revelarLogoYTextos() {
         if (binding == null) return;
 
@@ -139,6 +148,7 @@ public class SplashActivity extends AppCompatActivity {
         masterSet.start();
     }
 
+    /** Evalúa la sesión del usuario (JWT) y abre la pantalla destino. */
     private void navegarAFragmentODestino() {
         if (isFinishing() || isDestroyed()) return;
 
@@ -152,6 +162,7 @@ public class SplashActivity extends AppCompatActivity {
             intent = new Intent(SplashActivity.this, LoginActivity.class);
         }
 
+        // Reenviar parámetros (por ejemplo id_incidente de notificaciones push)
         if (getIntent() != null && getIntent().getExtras() != null) {
             intent.putExtras(getIntent().getExtras());
         }
@@ -163,6 +174,7 @@ public class SplashActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        // Cancelar animadores y temporizadores para evitar fugas de memoria
         if (finishRunnable != null) {
             handler.removeCallbacks(finishRunnable);
         }

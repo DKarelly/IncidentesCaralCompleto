@@ -4,7 +4,7 @@
     <color name="colorPrimary">#4E7D9A</color><color name="colorPrimaryDark">#284D65</color><color name="colorAccent">#72A8C7</color>
     <color name="screenBackground">#F7FBFD</color><color name="screenBackground2">#E5F0F6</color>
     <color name="buttonBackground">#4E7D9A</color><color name="toolbarIconColor">#243743</color>
-    <color name="productGridBackgroundColor">#F7FBFD</color>
+    <color name="screenBackgroundColor">#F7FBFD</color>
     <color name="textPrimary">#193247</color><color name="textSecondary">#738C9D</color>
     <color name="softBlue">#E7F2F8</color><color name="softBlue2">#DCEAF2</color>
     <color name="softCard">#FFFFFF</color><color name="softBorder">#DEE8EE</color>

@@ -43,6 +43,12 @@ import retrofit2.Retrofit;
 import retrofit2.converter.gson.GsonConverterFactory;
 import com.example.py_damb2026ii.util.RefrescoPeriodico;
 
+/**
+ * AdminReportsFragment
+ * Pantalla de reportes, métricas y estadísticas para administradores.
+ * Permite filtrar por rango de fechas y sucursales, mostrando indicadores de rendimiento (KPIs),
+ * distribución por categoría/prioridad y gráficos métricos.
+ */
 public class AdminReportsFragment extends Fragment {
 
     private FragmentAdminReportsBinding binding;

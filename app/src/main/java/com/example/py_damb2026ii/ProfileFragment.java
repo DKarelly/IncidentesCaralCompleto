@@ -23,6 +23,11 @@ import retrofit2.Response;
 import retrofit2.Retrofit;
 import retrofit2.converter.gson.GsonConverterFactory;
 
+/**
+ * ProfileFragment
+ * Vista de perfil del usuario autenticado.
+ * Muestra nombre, correo electrónico, rol activo, sucursal asignada y botón para cerrar sesión.
+ */
 public class ProfileFragment extends Fragment {
 
     private FragmentProfileBinding binding;

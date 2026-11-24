@@ -3,20 +3,25 @@ package com.example.py_damb2026ii.local;
 import androidx.room.Entity;
 import androidx.room.PrimaryKey;
 
+/**
+ * IncidenteEntity
+ * Entidad de base de datos Room ("incidentes_cache") que representa la caché local de incidentes.
+ * Permite almacenar y consultar incidentes por usuario para su funcionamiento en modo offline.
+ */
 @Entity(tableName = "incidentes_cache")
 public class IncidenteEntity {
     @PrimaryKey
-    public int id;
-    public String codigo;
-    public String titulo;
-    public String descripcion;
-    public String categoria;
-    public String prioridad;
-    public String estado;
-    public int id_sucursal;
-    public String fecha_registro;
-    public String tecnico;
-    public String solicitante;
-    public String sucursal;
-    public String id_usuario_cache;
+    public int id; // ID único del incidente devuelto por el servidor
+    public String codigo; // Código amigable (ej. INC-001)
+    public String titulo; // Título o asunto del incidente
+    public String descripcion; // Descripción detallada del problema
+    public String categoria; // Categoría (Red, Hardware, Software, etc.)
+    public String prioridad; // Prioridad (Alta, Media, Baja)
+    public String estado; // Estado actual (Abierto, En proceso, Resuelto, Cerrado)
+    public int id_sucursal; // ID de la sucursal asignada
+    public String fecha_registro; // Fecha de creación
+    public String tecnico; // Nombre del técnico asignado
+    public String solicitante; // Nombre del usuario solicitante
+    public String sucursal; // Nombre de la sucursal
+    public String id_usuario_cache; // Identificador del usuario local para asociar su caché
 }

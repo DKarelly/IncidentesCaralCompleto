@@ -69,6 +69,12 @@ import java.io.InputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 
+/**
+ * AddIncidentFragment
+ * Formulario para el registro de nuevos incidentes de TI.
+ * Permite ingresar título, descripción, categoría, prioridad, vinculación de activo mediante QR,
+ * adjuntar hasta 2 fotografías (cámara o galería) y registrar offline si no hay red disponible.
+ */
 public class AddIncidentFragment extends Fragment {
 
     private FragmentAddIncidentBinding binding;

@@ -21,6 +21,11 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 
+/**
+ * NotificacionAdapter
+ * Adaptador de RecyclerView para renderizar la lista de notificaciones en AlertsFragment.
+ * Destaca visualmente los avisos no leídos y maneja el evento de selección para navegar al detalle.
+ */
 public class NotificacionAdapter
         extends RecyclerView.Adapter<NotificacionAdapter.ViewHolder> {
 

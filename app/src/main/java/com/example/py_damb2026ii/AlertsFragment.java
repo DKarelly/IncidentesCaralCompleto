@@ -30,6 +30,11 @@ import retrofit2.converter.gson.GsonConverterFactory;
 import android.util.Log;
 import com.example.py_damb2026ii.util.RefrescoPeriodico;
 
+/**
+ * AlertsFragment
+ * Pantalla del centro de notificaciones y alertas del sistema.
+ * Muestra el historial de avisos para el usuario autenticado, marcando como leídas de forma individual o masiva.
+ */
 public class AlertsFragment extends Fragment {
 
     private FragmentAlertsBinding binding;

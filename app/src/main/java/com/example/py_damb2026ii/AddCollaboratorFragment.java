@@ -31,6 +31,11 @@ import retrofit2.Response;
 import retrofit2.Retrofit;
 import retrofit2.converter.gson.GsonConverterFactory;
 
+/**
+ * AddCollaboratorFragment
+ * Formulario para el alta de nuevos colaboradores (Técnicos, Solicitantes o Administradores).
+ * Asigna la sucursal correspondiente y registra las credenciales del usuario en el sistema.
+ */
 public class AddCollaboratorFragment extends Fragment {
 
     private FragmentAddCollaboratorBinding binding;
