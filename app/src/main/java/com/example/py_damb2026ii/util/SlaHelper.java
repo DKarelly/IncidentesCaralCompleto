@@ -6,10 +6,11 @@ import java.util.Date;
 import java.util.Locale;
 import java.util.TimeZone;
 
-/*
- * Semáforo SLA (Módulo 3).
- * Alta = 4 h, Media = 24 h, Baja = 72 h.
- * VERDE: dentro del tiempo · AMARILLO: queda menos del 25 % · ROJO: vencido.
+/**
+ * SlaHelper
+ * Cálculo del semáforo y acuerdos de nivel de servicio (SLA).
+ * Tiempos límite según prioridad: Alta = 4h, Media = 24h, Baja = 72h.
+ * VERDE: dentro del tiempo · AMARILLO: resta menos del 25% · ROJO: vencido · FINALIZADO: resuelto/cerrado.
  */
 public class SlaHelper {
 
@@ -24,7 +25,7 @@ public class SlaHelper {
     public static final int COLOR_NARANJA = 0xFFEF6C00;
     public static final int COLOR_GRIS = 0xFF757575;
 
-    /* Horas límite según la prioridad. */
+    /** Retorna la cantidad de horas límite del acuerdo SLA según la prioridad del incidente. */
     public static int horasLimite(String prioridad) {
         if ("Alta".equalsIgnoreCase(prioridad)) return 4;
         if ("Media".equalsIgnoreCase(prioridad)) return 24;
@@ -32,7 +33,7 @@ public class SlaHelper {
         return 24;
     }
 
-    /* Calcula el estado del semáforo. */
+    /** Calcula el estado del semáforo SLA comparando el tiempo transcurrido con la fecha de registro. */
     public static int calcularSla(String prioridad, String estado, long fechaRegistro, long ahora) {
         if ("Resuelto".equalsIgnoreCase(estado) || "Cerrado".equalsIgnoreCase(estado)) {
             return SLA_FINALIZADO;
@@ -50,7 +51,7 @@ public class SlaHelper {
         }
     }
 
-    /* Color de la etiqueta del semáforo. */
+    /** Devuelve el color ARGB correspondiente al estado del semáforo SLA. */
     public static int colorSla(int sla) {
         switch (sla) {
             case SLA_VERDE: return COLOR_VERDE;
@@ -60,7 +61,7 @@ public class SlaHelper {
         }
     }
 
-    /* Texto de la etiqueta, "SLA: quedan 2 h 15 min". */
+    /** Genera el texto formateado del estado del tiempo SLA ("SLA: quedan 2 h 15 min"). */
     public static String textoSla(int sla, String prioridad, long fechaRegistro, long ahora) {
         if (sla == SLA_FINALIZADO) return "SLA: finalizado";
         long limiteMs = horasLimite(prioridad) * 60L * 60L * 1000L;
@@ -71,7 +72,7 @@ public class SlaHelper {
         return "SLA: quedan " + formatearDuracion(restanteMs);
     }
 
-    /* Milisegundos a texto: "3 d 4 h", "2 h 15 min" o "40 min". */
+    /** Convierte una duración en milisegundos a texto legible ("2 h 15 min"). */
     public static String formatearDuracion(long ms) {
         long minutosTotales = ms / 60000L;
         long dias = minutosTotales / (60 * 24);
@@ -82,7 +83,7 @@ public class SlaHelper {
         return minutos + " min";
     }
 
-    /* Color de prioridad: rojo = Alta, naranja = Media, verde = Baja. */
+    /** Retorna el color distintivo según el nivel de prioridad. */
     public static int colorPrioridad(String prioridad) {
         if ("Alta".equalsIgnoreCase(prioridad)) return COLOR_ROJO;
         if ("Media".equalsIgnoreCase(prioridad)) return COLOR_NARANJA;
@@ -90,11 +91,7 @@ public class SlaHelper {
         return COLOR_GRIS;
     }
 
-    /*
-     * Convierte la fecha de la API a milisegundos.
-     * Flask envía: "Tue, 27 Oct 2026 10:24:00 GMT"; el JSON local: "2026-10-23 10:30:00".
-     * Devuelve -1 si no se puede leer.
-     */
+    /** Convierte cadenas de fecha enviadas por la API Flask o MySQL a milisegundos. */
     public static long parsearFecha(String fecha) {
         if (fecha == null || fecha.trim().isEmpty()) return -1;
         try {
@@ -110,7 +107,7 @@ public class SlaHelper {
         return -1;
     }
 
-    /* Fecha legible: "27/10/2026 10:24". */
+    /** Formatea un valor en milisegundos a fecha legible. */
     public static String formatearFecha(long millis) {
         SimpleDateFormat salida = new SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault());
         salida.setTimeZone(TimeZone.getDefault());

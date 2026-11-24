@@ -42,7 +42,14 @@ import retrofit2.Response;
 import retrofit2.Retrofit;
 import retrofit2.converter.gson.GsonConverterFactory;
 
-    public class IncidentRepository {
+/**
+ * IncidentRepository
+ * Repositorio central de datos que implementa el patrón de fuente única de la verdad (Single Source of Truth).
+ * Gestiona la carga estratégica: 1º emite la caché local desde Room en segundo plano, 2º sincroniza con la API Retrofit,
+ * y en caso de error de red conserva los datos en caché (modo offline).
+ * También administra la cola de sincronización automática de incidentes pendientes guardados offline.
+ */
+public class IncidentRepository {
 
     private static IncidentRepository instance;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();

@@ -34,6 +34,11 @@ import retrofit2.Response;
 import retrofit2.Retrofit;
 import retrofit2.converter.gson.GsonConverterFactory;
 
+/**
+ * BranchListFragment
+ * Gestor de la lista de sucursales y la lista de colaboradores/usuarios registrados.
+ * Permite buscar por nombre y navegar hacia el registro de nuevas sucursales o colaboradores.
+ */
 public class BranchListFragment extends Fragment {
 
     private FragmentBranchListBinding binding;

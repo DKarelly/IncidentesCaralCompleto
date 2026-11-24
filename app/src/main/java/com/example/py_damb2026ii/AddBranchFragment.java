@@ -25,6 +25,11 @@ import retrofit2.Response;
 import retrofit2.Retrofit;
 import retrofit2.converter.gson.GsonConverterFactory;
 
+/**
+ * AddBranchFragment
+ * Formulario para el registro de nuevas sucursales de la empresa.
+ * Captura nombre, dirección y coordenadas geográficas (latitud/longitud) enviándolas al backend.
+ */
 public class AddBranchFragment extends Fragment {
 
     private FragmentAddBranchBinding binding;

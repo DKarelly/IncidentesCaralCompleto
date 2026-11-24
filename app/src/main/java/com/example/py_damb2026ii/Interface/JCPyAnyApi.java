@@ -1,14 +1,11 @@
 package com.example.py_damb2026ii.Interface;
 
 import com.example.py_damb2026ii.model.RequAuth;
-import com.example.py_damb2026ii.model.RequInsertarDisco;
 import com.example.py_damb2026ii.model.RequInsertarIncidente;
 import com.example.py_damb2026ii.model.RequInsertarSucursal;
 import com.example.py_damb2026ii.model.RptaAuth;
-import com.example.py_damb2026ii.model.RptaInsertarDisco;
 import com.example.py_damb2026ii.model.RptaInsertarIncidente;
 import com.example.py_damb2026ii.model.RptaInsertarSucursal;
-import com.example.py_damb2026ii.model.RptaObtenerDiscos;
 import com.example.py_damb2026ii.model.RptaObtenerIncidentes;
 import com.example.py_damb2026ii.model.RptaObtenerSucursales;
 import com.example.py_damb2026ii.model.RptaObtenerActivoQR;
@@ -41,17 +38,16 @@ import com.example.py_damb2026ii.model.RptaContadorNotificaciones;
 import com.example.py_damb2026ii.model.RptaEstadisticasAdministrador;
 import retrofit2.http.Query;
 
+/**
+ * JCPyAnyApi
+ * Interfaz Retrofit 2 con anotaciones HTTP (GET, POST, PUT, DELETE, Multipart).
+ * Define los contratos de endpoints expuestos por la API REST Flask alojada en PythonAnywhere.
+ */
 public interface JCPyAnyApi {
 
+    /** Autenticación de usuarios enviando credenciales JSON. */
     @POST("auth")
     Call<RptaAuth> auth(@Body RequAuth requAuth);
-
-    @GET("api_obtener_discos")
-    Call<RptaObtenerDiscos> obtenerDiscos(@Header("Authorization") String authorization);
-
-    @POST("api_insertar_disco")
-    Call<RptaInsertarDisco> insertarDisco(@Header("Authorization") String authorization,
-                                              @Body RequInsertarDisco requInsertarDisco);
 
     // Incidentes (según Flask API)
     @GET("api_obtenerIncidentes")

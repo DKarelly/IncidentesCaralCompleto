@@ -59,6 +59,11 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.TimeZone;
 
+/**
+ * MapFragment
+ * Integración con Google Maps API para la visualización de sucursales y seguimiento GPS
+ * en tiempo real de los técnicos desplegados en campo.
+ */
 public class MapFragment extends Fragment implements OnMapReadyCallback {
 
     private FragmentMapBinding binding;

@@ -6,6 +6,10 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
+/**
+ * IncidentCardViewHolder
+ * ViewHolder para mantener la referencia de vistas en cada tarjeta de incidente (usat_incident_card).
+ */
 public class IncidentCardViewHolder extends RecyclerView.ViewHolder {
 
     public TextView incidentCode;
@@ -19,7 +23,7 @@ public class IncidentCardViewHolder extends RecyclerView.ViewHolder {
 
     public IncidentCardViewHolder(@NonNull View itemView) {
         super(itemView);
-
+        // Vincular componentes del layout usat_incident_card
         incidentCode = itemView.findViewById(R.id.incident_code);
         incidentPriorityChip = itemView.findViewById(R.id.incident_priority_chip);
         incidentTitle = itemView.findViewById(R.id.incident_title);

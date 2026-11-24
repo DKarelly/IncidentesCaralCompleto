@@ -71,6 +71,12 @@ import java.util.concurrent.Executors;
 import com.example.py_damb2026ii.local.IncidenteEntity;
 import com.example.py_damb2026ii.local.ActivoIncidenteEntity;
 
+/**
+ * IncidentDetailFragment
+ * Vista detallada de un incidente de TI específico.
+ * Muestra información completa, fotografías adjuntas, activo vinculado, historial de cambios de estado,
+ * asignación de técnicos, cambio de prioridad y cálculo del semáforo SLA.
+ */
 public class IncidentDetailFragment extends Fragment {
 
     private FragmentIncidentDetailBinding binding;

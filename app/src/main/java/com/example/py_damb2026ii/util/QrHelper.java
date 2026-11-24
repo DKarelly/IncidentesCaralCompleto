@@ -8,14 +8,21 @@ import com.google.mlkit.vision.codescanner.GmsBarcodeScanner;
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions;
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning;
 
+/**
+ * QrHelper
+ * Utilidad de escaneo de códigos QR mediante Google ML Kit Code Scanner API (GmsBarcodeScanning).
+ * Proporciona una interfaz simplificada sin requerir permisos de cámara complejos ni vistas personalizadas.
+ */
 public class QrHelper {
 
+    /** Callback para notificar los eventos del escáner QR. */
     public interface OnQrScannedListener {
         void onScanned(String rawValue);
         void onError(Exception e);
         void onCancelled();
     }
 
+    /** Lanza el módulo de escaneo de código QR en pantalla completa de Google Play Services. */
     public static void escanearQr(Context context, OnQrScannedListener listener) {
         if (context == null) return;
 

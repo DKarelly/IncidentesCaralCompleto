@@ -29,6 +29,12 @@ import retrofit2.converter.gson.GsonConverterFactory;
 import com.example.py_damb2026ii.util.RefrescoPeriodico;
 import androidx.navigation.Navigation;
 
+/**
+ * IncidentListFragment
+ * Listado principal de incidentes registrados en el sistema.
+ * Permite filtrar por estado (Abierto, En proceso, Resuelto, Cerrado), por prioridad (Alta, Media, Baja),
+ * realizar búsqueda por texto, actualización mediante SwipeRefresh y sincronización offline.
+ */
 public class IncidentListFragment extends Fragment {
     private FragmentIncidentListBinding binding;
     private SharedPreferences prefs;

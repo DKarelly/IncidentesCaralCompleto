@@ -1,40 +1,37 @@
-
 package com.example.py_damb2026ii.model;
 
 import java.util.List;
 
+/**
+ * RptaDetalleIncidente
+ * Objeto DTO completo que contiene el detalle de un incidente, su activo vinculado,
+ * las fotografías adjuntas y el historial de cambios de estado.
+ */
 public class RptaDetalleIncidente {
 
-    private int code;
+    private int code; // Código de estado de la respuesta
+    private Datos data; // Contenedor con la información estructurada
+    private String msge; // Mensaje del servidor
 
-    private Datos data;
-    private String msge;
+    public int getCode() { return code; }
+    public Datos getData() { return data; }
+    public String getMsge() { return msge; }
 
-    public int getCode() {
-        return code;
-    }
-
-    public Datos getData() {
-        return data;
-    }
-
-    public String getMsge() {
-        return msge;
-    }
-
-
+    /** Objeto contenedor de información del incidente. */
     public static class Datos {
         public Incidente incidente;
         public List<CambioEstado> historial;
         public List<Foto> fotos;
     }
 
+    /** Datos de cada fotografía adjunta al incidente. */
     public static class Foto {
         public int id;
         public String ruta_archivo;
         public String fecha_subida;
     }
 
+    /** Información detallada del incidente y su activo vinculado. */
     public static class Incidente {
         public int id;
         public String titulo;
@@ -58,10 +55,9 @@ public class RptaDetalleIncidente {
         public String activo_codigo_qr;
         public String activo_tipo;
         public String activo_estado;
-
-
     }
 
+    /** Registro de cada modificación o cambio de estado realizado sobre el incidente. */
     public static class CambioEstado {
         public String estado_anterior;
         public String estado_nuevo;

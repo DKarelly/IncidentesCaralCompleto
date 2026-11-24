@@ -11,6 +11,10 @@ import com.example.py_damb2026ii.network.SucursalEntry;
 
 import java.util.List;
 
+/**
+ * BranchCardRecyclerViewAdapter
+ * Adaptador de RecyclerView para renderizar las tarjetas de sucursales en la vista de gestión.
+ */
 public class BranchCardRecyclerViewAdapter extends RecyclerView.Adapter<BranchCardViewHolder> {
     private final List<SucursalEntry> branchList;
 
@@ -21,6 +25,7 @@ public class BranchCardRecyclerViewAdapter extends RecyclerView.Adapter<BranchCa
     @NonNull
     @Override
     public BranchCardViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+        // Inflar el diseño de la tarjeta usat_branch_card
         View layoutView = LayoutInflater.from(parent.getContext()).inflate(R.layout.usat_branch_card, parent, false);
         return new BranchCardViewHolder(layoutView);
     }
@@ -29,6 +34,7 @@ public class BranchCardRecyclerViewAdapter extends RecyclerView.Adapter<BranchCa
     public void onBindViewHolder(@NonNull BranchCardViewHolder holder, int position) {
         if (branchList != null && position < branchList.size()) {
             SucursalEntry branch = branchList.get(position);
+            // Asignar los valores de la sucursal a los campos de texto
             holder.branchName.setText(branch.nombre);
             holder.branchAddress.setText(branch.direccion);
             holder.branchLatLon.setText("Lat: " + branch.latitud + ", Lon: " + branch.longitud);
