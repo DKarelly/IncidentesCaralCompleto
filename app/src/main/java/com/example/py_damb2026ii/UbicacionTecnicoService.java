@@ -15,12 +15,12 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.util.Log;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
 
-import com.example.py_damb2026ii.Interface.JCPyAnyApi;
-import com.example.py_damb2026ii.model.RptaInsertarIncidente;
+import com.example.py_damb2026ii.repository.SupabaseIncidentRepository;
 import com.google.android.gms.location.FusedLocationProviderClient;
 import com.google.android.gms.location.LocationCallback;
 import com.google.android.gms.location.LocationRequest;
@@ -28,20 +28,10 @@ import com.google.android.gms.location.LocationResult;
 import com.google.android.gms.location.LocationServices;
 import com.google.android.gms.location.Priority;
 
-import java.util.HashMap;
-import java.util.Map;
-
-import retrofit2.Call;
-import retrofit2.Callback;
-import retrofit2.Response;
-import retrofit2.Retrofit;
-import retrofit2.converter.gson.GsonConverterFactory;
-
 /**
  * UbicacionTecnicoService
  * Servicio en primer plano (Foreground Service) de seguimiento GPS continuo para técnicos.
- * Transmite las coordenadas de ubicación del técnico hacia el backend Flask en tiempo real
- * mientras atiende un incidente activo, permitiendo su visualización en el mapa del administrador.
+ * Transmite las coordenadas de ubicación del técnico hacia Supabase mediante RPC.
  */
 public class UbicacionTecnicoService extends Service {
 
@@ -59,8 +49,7 @@ public class UbicacionTecnicoService extends Service {
     private FusedLocationProviderClient fusedLocationClient;
     private LocationCallback locationCallback;
 
-    private int idIncidenteActual = -1;
-    private String token = "";
+    private String idIncidenteActual = "";
     private SharedPreferences prefs;
 
     @Override
@@ -74,20 +63,16 @@ public class UbicacionTecnicoService extends Service {
     public int onStartCommand(Intent intent, int flags, int startId) {
         String action = intent != null ? intent.getAction() : ACTION_INICIAR;
 
-        // Detención del servicio de seguimiento GPS
         if (ACTION_DETENER.equals(action)) {
-            int idSolicitado = intent.getIntExtra(EXTRA_ID_INCIDENTE, -1);
-            if (idSolicitado > 0 && idIncidenteActual > 0 && idSolicitado != idIncidenteActual) {
-                return START_NOT_STICKY;
-            }
             detenerSeguimiento(true);
             stopSelf();
             return START_NOT_STICKY;
         }
 
-        // Recuperar parámetros del incidente asociado
+        String token = "";
         if (intent != null) {
-            idIncidenteActual = intent.getIntExtra(EXTRA_ID_INCIDENTE, -1);
+            idIncidenteActual = intent.getStringExtra(EXTRA_ID_INCIDENTE);
+            if (idIncidenteActual == null) idIncidenteActual = "";
             token = intent.getStringExtra(EXTRA_TOKEN);
             String codigoRecibido = intent.getStringExtra(EXTRA_CODIGO_INCIDENTE);
 
@@ -98,25 +83,23 @@ public class UbicacionTecnicoService extends Service {
                 codigoIncidenteActual = prefs.getString("GPS_CODIGO_INCIDENTE", "");
             }
 
-            if (idIncidenteActual > 0) {
-                prefs.edit().putInt("GPS_ID_INCIDENTE", idIncidenteActual).apply();
+            if (!idIncidenteActual.isEmpty()) {
+                prefs.edit().putString("GPS_ID_INCIDENTE", idIncidenteActual).apply();
             }
         } else {
-            idIncidenteActual = prefs.getInt("GPS_ID_INCIDENTE", -1);
+            idIncidenteActual = prefs.getString("GPS_ID_INCIDENTE", "");
             token = prefs.getString("TOKEN_JWT", "");
             codigoIncidenteActual = prefs.getString("GPS_CODIGO_INCIDENTE", "");
         }
 
-        if (idIncidenteActual <= 0 || token == null || token.isEmpty()) {
+        if (idIncidenteActual.isEmpty() || token == null || token.isEmpty()) {
             stopSelf();
             return START_NOT_STICKY;
         }
 
-        // Crear canal de notificación persistente
         crearCanalNotificacion();
         Notification notificacion = crearNotificacion();
 
-        // Iniciar como servicio Foreground persistente
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(NOTIFICATION_ID, notificacion, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
         } else {
@@ -127,7 +110,6 @@ public class UbicacionTecnicoService extends Service {
         return START_STICKY;
     }
 
-    /** Configura el proveedor FusedLocationProviderClient para obtener lecturas GPS de alta precisión. */
     private void iniciarActualizacionesGPS() {
         boolean permisoPreciso = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
         boolean permisoAproximado = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
@@ -149,11 +131,11 @@ public class UbicacionTecnicoService extends Service {
 
         locationCallback = new LocationCallback() {
             @Override
-            public void onLocationResult(LocationResult resultado) {
-                if (resultado == null) return;
-                Location ubicacion = resultado.getLastLocation();
-                if (ubicacion != null) {
-                    enviarUbicacion(ubicacion);
+            public void onLocationResult(@NonNull LocationResult locationResult) {
+                for (Location loc : locationResult.getLocations()) {
+                    if (loc != null) {
+                        enviarUbicacion(loc);
+                    }
                 }
             }
         };
@@ -167,45 +149,16 @@ public class UbicacionTecnicoService extends Service {
         }
     }
 
-    /** Envía las coordenadas latitud/longitud a la API mediante Retrofit. */
     private void enviarUbicacion(Location ubicacion) {
-        Retrofit retrofit = new Retrofit.Builder()
-                .baseUrl(getString(R.string.dominioWS))
-                .addConverterFactory(GsonConverterFactory.create())
-                .build();
-
-        JCPyAnyApi api = retrofit.create(JCPyAnyApi.class);
-
-        Map<String, Object> datos = new HashMap<>();
-        datos.put("id_incidente", idIncidenteActual);
-        datos.put("latitud", ubicacion.getLatitude());
-        datos.put("longitud", ubicacion.getLongitude());
-        datos.put("precision_m", ubicacion.getAccuracy());
-
-        api.actualizarUbicacionTecnico("JWT " + token, datos).enqueue(new Callback<RptaInsertarIncidente>() {
-            @Override
-            public void onResponse(Call<RptaInsertarIncidente> call, Response<RptaInsertarIncidente> response) {
-                if (!response.isSuccessful()) {
-                    if (response.code() == 401) {
-                        com.example.py_damb2026ii.util.SesionHelper.cerrarSesionPorVencimiento(getApplicationContext());
-                        detenerSeguimiento(true);
-                        stopSelf();
-                        return;
-                    }
-                    if (response.code() == 409) { // Incidente finalizado en backend
-                        detenerSeguimiento(true);
-                        stopSelf();
-                    }
-                    return;
-                }
-                Log.d("GPS_TECNICO", "Ubicación enviada correctamente");
-            }
-
-            @Override
-            public void onFailure(Call<RptaInsertarIncidente> call, Throwable throwable) {
-                Log.e("GPS_TECNICO", "Error de conexión al enviar ubicación", throwable);
-            }
-        });
+        SupabaseIncidentRepository.INSTANCE.actualizarUbicacionTecnico(
+                idIncidenteActual,
+                ubicacion.getLatitude(),
+                ubicacion.getLongitude(),
+                (double) ubicacion.getAccuracy(),
+                kotlinx.coroutines.CoroutineScopeKt.CoroutineScope(kotlinx.coroutines.Dispatchers.getIO()),
+                null
+        );
+        Log.d("GPS_TECNICO", "Ubicación enviada a Supabase");
     }
 
     private void crearCanalNotificacion() {
@@ -222,33 +175,27 @@ public class UbicacionTecnicoService extends Service {
     }
 
     private Notification crearNotificacion() {
-        String codigo = (codigoIncidenteActual != null && !codigoIncidenteActual.trim().isEmpty())
-                ? codigoIncidenteActual : "el incidente en atención";
-
+        String titulo = codigoIncidenteActual.isEmpty() ? "Seguimiento GPS activo" : "Atendiendo " + codigoIncidenteActual;
         return new NotificationCompat.Builder(this, CHANNEL_ID)
-                .setSmallIcon(android.R.drawable.ic_menu_mylocation)
-                .setContentTitle("Compartiendo ubicación")
-                .setContentText("Ubicación activa durante la atención de " + codigo)
-                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setContentTitle(titulo)
+                .setContentText("Transmitiendo ubicación en tiempo real...")
+                .setSmallIcon(R.drawable.ic_map_simple)
                 .setOngoing(true)
                 .build();
     }
 
-    private void detenerSeguimiento(boolean limpiarDatos) {
+    private void detenerSeguimiento(boolean limpiarPrefs) {
         if (fusedLocationClient != null && locationCallback != null) {
             fusedLocationClient.removeLocationUpdates(locationCallback);
         }
-        stopForeground(true);
-        if (limpiarDatos) {
+        if (limpiarPrefs && prefs != null) {
             prefs.edit().remove("GPS_ID_INCIDENTE").remove("GPS_CODIGO_INCIDENTE").apply();
         }
     }
 
     @Override
     public void onDestroy() {
-        if (fusedLocationClient != null && locationCallback != null) {
-            fusedLocationClient.removeLocationUpdates(locationCallback);
-        }
+        detenerSeguimiento(false);
         super.onDestroy();
     }
 

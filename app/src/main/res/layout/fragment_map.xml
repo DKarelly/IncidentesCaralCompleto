@@ -24,8 +24,9 @@
             android:layout_height="54dp"
             app:cardCornerRadius="28dp"
             app:cardElevation="6dp"
-            app:cardBackgroundColor="@color/white"
-            app:strokeWidth="0dp">
+            app:cardBackgroundColor="@color/screenBackground"
+            app:strokeColor="@color/softBorder"
+            app:strokeWidth="1dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -38,7 +39,7 @@
                     android:layout_width="22dp"
                     android:layout_height="22dp"
                     android:src="@android:drawable/ic_menu_search"
-                    android:tint="@color/textSecondary"
+                    app:tint="@color/textSecondary"
                     android:contentDescription="Buscar" />
 
                 <EditText
@@ -71,8 +72,9 @@
                 android:layout_height="38dp"
                 app:cardCornerRadius="22dp"
                 app:cardElevation="3dp"
-                app:cardBackgroundColor="@color/white"
-                app:strokeWidth="0dp">
+                app:cardBackgroundColor="@color/screenBackground"
+                app:strokeColor="@color/softBorder"
+                app:strokeWidth="1dp">
 
                 <LinearLayout
                     android:layout_width="wrap_content"
@@ -104,8 +106,9 @@
                 android:layout_marginStart="8dp"
                 app:cardCornerRadius="22dp"
                 app:cardElevation="3dp"
-                app:cardBackgroundColor="@color/white"
-                app:strokeWidth="0dp">
+                app:cardBackgroundColor="@color/screenBackground"
+                app:strokeColor="@color/softBorder"
+                app:strokeWidth="1dp">
 
                 <LinearLayout
                     android:layout_width="wrap_content"
@@ -147,8 +150,9 @@
         android:layout_marginBottom="12dp"
         app:cardCornerRadius="26dp"
         app:cardElevation="12dp"
-        app:cardBackgroundColor="@color/white"
-        app:strokeWidth="0dp">
+        app:cardBackgroundColor="@color/screenBackground"
+        app:strokeColor="@color/softBorder"
+        app:strokeWidth="1dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -161,7 +165,7 @@
                 android:layout_width="42dp"
                 android:layout_height="4dp"
                 android:layout_gravity="center_horizontal"
-                android:background="#D8E1E7" />
+                android:background="@color/softBorder" />
 
             <!-- Información de sucursal -->
             <LinearLayout
@@ -181,7 +185,7 @@
                         android:layout_height="25dp"
                         android:layout_gravity="center"
                         android:src="@android:drawable/ic_menu_mylocation"
-                        android:tint="@color/colorPrimary"
+                        app:tint="@color/caral_green"
                         android:contentDescription="Ubicación" />
 
                 </FrameLayout>
@@ -224,7 +228,7 @@
                 android:orientation="horizontal"
                 android:gravity="center_vertical"
                 android:layout_marginTop="14dp"
-                android:background="@color/softBlue"
+                android:background="@color/caral_soft_green"
                 android:padding="12dp">
 
                 <View
@@ -251,7 +255,7 @@
                 android:orientation="vertical"
                 android:layout_marginTop="12dp"
                 android:padding="12dp"
-                android:background="@color/softBlue">
+                android:background="@color/caral_soft_green">
 
                 <TextView
                     android:id="@+id/txtIncidentesSucursal"
@@ -285,7 +289,7 @@
                 android:textStyle="bold"
                 android:textSize="14sp"
                 android:textColor="@color/white"
-                app:backgroundTint="@color/colorPrimary"
+                app:backgroundTint="@color/caral_green"
                 app:cornerRadius="25dp" />
 
         </LinearLayout>

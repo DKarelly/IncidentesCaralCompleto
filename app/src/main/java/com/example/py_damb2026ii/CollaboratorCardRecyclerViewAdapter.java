@@ -16,7 +16,7 @@ import java.util.List;
 
 /**
  * CollaboratorCardRecyclerViewAdapter
- * Adaptador de RecyclerView para renderizar las tarjetas de colaboradores/usuarios en la pantalla de gestión.
+ * Adaptador de RecyclerView para renderizar las tarjetas de colaboradores/usuarios.
  */
 public class CollaboratorCardRecyclerViewAdapter
         extends RecyclerView.Adapter<CollaboratorCardRecyclerViewAdapter.Holder> {
@@ -29,10 +29,17 @@ public class CollaboratorCardRecyclerViewAdapter
         }
     }
 
+    public void updateData(List<RptaObtenerUsuarios.Usuario> newList) {
+        usuarios.clear();
+        if (newList != null) {
+            usuarios.addAll(newList);
+        }
+        notifyDataSetChanged();
+    }
+
     @NonNull
     @Override
     public Holder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        // Inflar el diseño usat_collaborator_card
         View view = LayoutInflater.from(parent.getContext())
                 .inflate(R.layout.usat_collaborator_card, parent, false);
 
@@ -43,7 +50,6 @@ public class CollaboratorCardRecyclerViewAdapter
     public void onBindViewHolder(@NonNull Holder holder, int position) {
         RptaObtenerUsuarios.Usuario usuario = usuarios.get(position);
 
-        // Asignar nombre, correo y rol
         holder.nombre.setText(usuario.getNombre());
         holder.correo.setText(usuario.getCorreo());
         holder.rol.setText(usuario.getRol());
@@ -56,7 +62,6 @@ public class CollaboratorCardRecyclerViewAdapter
                                 : sucursal)
         );
 
-        // Configurar estado activo/inactivo con su correspondiente color
         boolean activo = usuario.isActivo();
         holder.estado.setText(activo ? "Activo" : "Inactivo");
         holder.estado.setTextColor(Color.parseColor(activo ? "#39866C" : "#C96F68"));
@@ -67,7 +72,6 @@ public class CollaboratorCardRecyclerViewAdapter
         return usuarios.size();
     }
 
-    /** Holder interno para vinculación de vistas. */
     static class Holder extends RecyclerView.ViewHolder {
 
         TextView nombre;

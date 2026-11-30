@@ -22,10 +22,17 @@ public class BranchCardRecyclerViewAdapter extends RecyclerView.Adapter<BranchCa
         this.branchList = branchList;
     }
 
+    public void updateData(List<SucursalEntry> newList) {
+        branchList.clear();
+        if (newList != null) {
+            branchList.addAll(newList);
+        }
+        notifyDataSetChanged();
+    }
+
     @NonNull
     @Override
     public BranchCardViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        // Inflar el diseño de la tarjeta usat_branch_card
         View layoutView = LayoutInflater.from(parent.getContext()).inflate(R.layout.usat_branch_card, parent, false);
         return new BranchCardViewHolder(layoutView);
     }
@@ -34,11 +41,10 @@ public class BranchCardRecyclerViewAdapter extends RecyclerView.Adapter<BranchCa
     public void onBindViewHolder(@NonNull BranchCardViewHolder holder, int position) {
         if (branchList != null && position < branchList.size()) {
             SucursalEntry branch = branchList.get(position);
-            // Asignar los valores de la sucursal a los campos de texto
             holder.branchName.setText(branch.nombre);
             holder.branchAddress.setText(branch.direccion);
             holder.branchLatLon.setText("Lat: " + branch.latitud + ", Lon: " + branch.longitud);
-            holder.branchId.setText("ID: " + branch.id);
+            holder.branchId.setText("ID: " + (branch.id != null && branch.id.length() >= 8 ? branch.id.substring(0, 8).toUpperCase() : branch.id));
         }
     }
 

@@ -9,7 +9,6 @@
     android:background="@color/screenBackgroundColor"
     tools:context=".LoginActivity">
 
-
     <!-- Círculo superior derecho -->
     <View
         android:id="@+id/top_blob"
@@ -33,27 +32,26 @@
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintStart_toStartOf="parent" />
 
-
-    <!-- Icono de IncidentApp -->
+    <!-- Icono de Logo Molino Caral -->
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/icon_card"
         android:layout_marginHorizontal="32dp"
         android:layout_width="56dp"
         android:layout_height="56dp"
         android:layout_marginTop="55dp"
-        app:cardBackgroundColor="@color/colorPrimary"
+        app:cardBackgroundColor="@color/caral_soft_green"
         app:cardCornerRadius="17dp"
         app:cardElevation="7dp"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent">
 
         <ImageView
-            android:layout_width="29dp"
-            android:layout_height="29dp"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
             android:layout_gravity="center"
-            android:contentDescription="IncidentApp"
-            android:src="@drawable/ic_tool_simple"
-            app:tint="@android:color/white" />
+            android:contentDescription="Logo Molino Caral"
+            android:src="@drawable/logo_molino"
+            android:scaleType="centerInside" />
 
     </com.google.android.material.card.MaterialCardView>
 
@@ -67,7 +65,7 @@
         android:fontFamily="sans-serif-black"
         android:includeFontPadding="false"
         android:letterSpacing="-0.025"
-        android:text="IncidentApp"
+        android:text="IncidentCaral"
         android:textColor="@color/textPrimary"
         android:textSize="31sp"
         app:layout_constraintStart_toStartOf="parent"
@@ -97,7 +95,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="37dp"
         android:hint="Correo electrónico"
-        app:boxBackgroundColor="@color/white"
+        app:boxBackgroundColor="@color/softCard"
         app:boxCornerRadiusTopStart="15dp"
         app:boxCornerRadiusTopEnd="15dp"
         app:boxCornerRadiusBottomStart="15dp"
@@ -105,11 +103,11 @@
         app:boxStrokeColor="@color/softBorder"
         app:boxStrokeWidth="1dp"
         app:expandedHintEnabled="false"
-        app:hintTextColor="@color/colorPrimary"
+        app:hintTextColor="@color/caral_green"
         app:placeholderText="nombre@empresa.com"
         app:placeholderTextColor="@color/textSecondary"
         app:startIconDrawable="@drawable/ic_login_mail"
-        app:startIconTint="@color/textSecondary"
+        app:startIconTint="@color/caral_green"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toBottomOf="@id/login_subtitle">
@@ -135,7 +133,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="14dp"
         android:hint="Contraseña"
-        app:boxBackgroundColor="@color/white"
+        app:boxBackgroundColor="@color/softCard"
         app:boxCornerRadiusTopStart="15dp"
         app:boxCornerRadiusTopEnd="15dp"
         app:boxCornerRadiusBottomStart="15dp"
@@ -143,11 +141,11 @@
         app:boxStrokeColor="@color/softBorder"
         app:boxStrokeWidth="1dp"
         app:expandedHintEnabled="false"
-        app:hintTextColor="@color/colorPrimary"
+        app:hintTextColor="@color/caral_green"
         app:placeholderText="••••••••"
         app:placeholderTextColor="@color/textSecondary"
         app:startIconDrawable="@drawable/ic_login_lock"
-        app:startIconTint="@color/textSecondary"
+        app:startIconTint="@color/caral_green"
         app:endIconMode="password_toggle"
         app:endIconTint="@color/textSecondary"
         app:layout_constraintStart_toStartOf="parent"
@@ -178,7 +176,7 @@
         android:focusable="true"
         android:fontFamily="sans"
         android:text="¿Olvidaste tu contraseña?"
-        android:textColor="@color/colorPrimary"
+        android:textColor="@color/caral_green"
         android:textSize="12sp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toBottomOf="@id/password_text_input" />
@@ -197,8 +195,6 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintTop_toBottomOf="@id/txt_forgot" />
 
-
-
     <com.google.android.material.button.MaterialButton
         android:id="@+id/next_button"
         android:layout_width="0dp"
@@ -213,25 +209,9 @@
         android:textStyle="bold"
         android:stateListAnimator="@null"
         android:elevation="5dp"
-        app:backgroundTint="@color/colorPrimary"
+        app:backgroundTint="@color/caral_green"
         app:cornerRadius="28dp"
         app:layout_constraintTop_toBottomOf="@id/txtRptaJson"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent" />
-
-
-    <!-- Pie de página -->
-
-    <TextView
-        android:id="@+id/footer_text"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="14dp"
-        android:fontFamily="sans"
-        android:text="Acceso exclusivo para colaboradores"
-        android:textColor="@color/textSecondary"
-        android:textSize="11sp"
-        app:layout_constraintTop_toBottomOf="@id/next_button"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent" />
 

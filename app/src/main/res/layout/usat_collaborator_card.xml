@@ -1,15 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-
 <com.google.android.material.card.MaterialCardView
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginBottom="12dp"
-    app:cardBackgroundColor="@android:color/white"
+    app:cardBackgroundColor="@color/screenBackground"
     app:cardCornerRadius="18dp"
     app:cardElevation="2dp"
-    app:strokeColor="#D9E6EE"
+    app:strokeColor="@color/softBorder"
     app:strokeWidth="1dp">
 
     <LinearLayout
@@ -39,6 +38,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Activo"
+                android:textColor="@color/textSecondary"
                 android:textSize="11sp"
                 android:textStyle="bold"/>
 
@@ -49,11 +49,11 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="9dp"
-            android:background="@drawable/bg_badge"
+            android:background="@color/caral_soft_green"
             android:paddingHorizontal="10dp"
             android:paddingVertical="5dp"
             android:text="Técnico"
-            android:textColor="@color/colorPrimary"
+            android:textColor="@color/caral_green"
             android:textSize="11sp"/>
 
         <TextView

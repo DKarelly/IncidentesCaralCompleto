@@ -15,21 +15,15 @@ import androidx.navigation.fragment.NavHostFragment;
 import androidx.navigation.ui.AppBarConfiguration;
 import androidx.navigation.ui.NavigationUI;
 import com.example.py_damb2026ii.databinding.ActivityMainBinding;
+import com.example.py_damb2026ii.repository.ResultCallback;
+import com.example.py_damb2026ii.repository.SupabaseIncidentRepository;
+import com.example.py_damb2026ii.util.RolHelper;
 import com.example.py_damb2026ii.util.SesionHelper;
 import com.google.android.material.snackbar.Snackbar;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
-import com.example.py_damb2026ii.Interface.JCPyAnyApi;
-import com.example.py_damb2026ii.model.RptaContadorNotificaciones;
-
-import retrofit2.Call;
-import retrofit2.Callback;
-import retrofit2.Response;
-import retrofit2.Retrofit;
-import retrofit2.converter.gson.GsonConverterFactory;
-import com.example.py_damb2026ii.util.RefrescoPeriodico;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.view.ViewGroup;
@@ -38,37 +32,19 @@ import android.widget.ImageView;
 import android.widget.TextView;
 import androidx.core.content.ContextCompat;
 
-/**
- * MainActivity
- * Actividad principal contenedora de la interfaz con barra de navegación inferior personalizada y Jetpack NavController.
- * Administra el control de visibilidad por rol (Administrador, Técnico, Solicitante), el monitor de red offline,
- * el contador periódico de alertas no leídas y la redirección de notificaciones push FCM hacia el detalle de incidentes.
- */
 public class MainActivity extends AppCompatActivity {
 
-    private ActivityMainBinding binding; // Objeto de ViewBinding de la actividad
-    private NavController navController; // Controlador de navegación de Jetpack Navigation
-    private AppBarConfiguration appBarConfiguration; // Configuración del mapa de navegación de la barra superior
-    private SharedPreferences prefs; // Almacenamiento local de preferencias "USAT_SP"
+    private ActivityMainBinding binding;
+    private NavController navController;
+    private AppBarConfiguration appBarConfiguration;
+    private SharedPreferences prefs;
 
-    // Temporizador para consultar el número de notificaciones sin leer cada 30 segundos
-    private final RefrescoPeriodico refrescoContador =
-            new RefrescoPeriodico(30000, this::actualizarContadorAlertas);
-
-    /**
-     * Resalta visualmente el botón seleccionado en la barra de navegación inferior personalizada.
-     * @param boton Contenedor ViewGroup del botón de navegación.
-     * @param seleccionado Estado booleano de selección.
-     */
     private void resaltarBotonNav(ViewGroup boton, boolean seleccionado) {
-        // Establecer el estado de selección
         boton.setSelected(seleccionado);
         boton.setBackgroundResource(seleccionado ? R.drawable.bg_nav_selected : 0);
+        boolean isDarkMode = (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        int color = ContextCompat.getColor(this, seleccionado ? (isDarkMode ? R.color.caral_gold : R.color.caral_green) : R.color.textSecondary);
 
-        // Definir color activo/inactivo
-        int color = ContextCompat.getColor(this, seleccionado ? R.color.colorPrimaryDark : R.color.textSecondary);
-
-        // Recorrer los componentes del botón para aplicar color y estilo
         for (int i = 0; i < boton.getChildCount(); i++) {
             View hijo = boton.getChildAt(i);
             if (hijo instanceof TextView) {
@@ -95,21 +71,18 @@ public class MainActivity extends AppCompatActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        // Desactivar ajuste automático de ventanas para personalizar barras del sistema
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
 
-        // Configurar colores de la barra de estado y barra de navegación
         getWindow().setStatusBarColor(getColor(R.color.screenBackgroundColor));
         getWindow().setNavigationBarColor(getColor(R.color.softBlue));
         getWindow().getDecorView().setSystemUiVisibility(
                 View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         );
 
-        // Inflar el diseño de la actividad con ViewBinding
         binding = ActivityMainBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
+        verificarPermisoNotificaciones();
 
-        // Ajustar paddings para evitar solapamiento con barras de estado/navegación del teléfono
         ViewCompat.setOnApplyWindowInsetsListener(binding.getRoot(), (view, windowInsets) -> {
             Insets systemBars = windowInsets.getInsets(
                     WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
@@ -121,31 +94,6 @@ public class MainActivity extends AppCompatActivity {
         ViewCompat.requestApplyInsets(binding.getRoot());
         prefs = getSharedPreferences("USAT_SP", Context.MODE_PRIVATE);
 
-        // Suscribirse al monitor de red reactivo para controlar el banner offline y disparar sincronización
-        com.example.py_damb2026ii.util.NetworkMonitor networkMonitor = new com.example.py_damb2026ii.util.NetworkMonitor(this);
-        networkMonitor.observe(this, isConnected -> {
-            if (binding != null && binding.bannerOffline != null) {
-                // Mostrar el banner rojo si está sin conexión
-                binding.bannerOffline.setVisibility(isConnected ? View.GONE : View.VISIBLE);
-            }
-            // Si la conexión retorna, sincronizar automáticamente solicitudes offline
-            if (Boolean.TRUE.equals(isConnected)) {
-                String token = prefs.getString("TOKEN_JWT", "");
-                String userCacheId = prefs.getString("USER_NAME", "");
-                if (!token.isEmpty() && !userCacheId.isEmpty()) {
-                    com.example.py_damb2026ii.repository.IncidentRepository.getInstance().sincronizarPendientes(
-                            this, token, userCacheId, (syncedCount, extraMsg) -> runOnUiThread(() -> {
-                                if (binding != null) {
-                                    String text = "Se enviaron " + syncedCount + " incidentes pendientes" + (extraMsg != null ? extraMsg : "");
-                                    Snackbar.make(binding.getRoot(), text, Snackbar.LENGTH_LONG).show();
-                                }
-                            })
-                    );
-                }
-            }
-        });
-
-        // Verificar que exista una sesión JWT activa
         if (prefs.getString("TOKEN_JWT", "").isEmpty()) {
             salir();
             return;
@@ -153,25 +101,25 @@ public class MainActivity extends AppCompatActivity {
 
         setSupportActionBar(binding.toolbar);
 
-        // Configurar NavController asignado al NavHostFragment
         NavHostFragment host = (NavHostFragment) getSupportFragmentManager().findFragmentById(R.id.nav_host_fragment_content_main);
         if (host == null) return;
 
         navController = host.getNavController();
         String rol = prefs.getString("USER_ROLE", "").trim();
-        boolean esAdministradorEmpresa = "Administrador".equalsIgnoreCase(rol);
+        boolean esAdmin = RolHelper.esAdmin(this);
+        boolean puedeGestionar = prefs.getBoolean("PUEDE_GESTIONAR_INCIDENTES", false) || RolHelper.esTecnico(this);
+        boolean mostrarMapa = esAdmin || puedeGestionar || RolHelper.esTecnico(this);
+        boolean mostrarGestion = esAdmin || puedeGestionar;
 
-        // Control de permisos visuales: Reportes, Mapa y Gestión son exclusivos de Administrador
-        binding.navReports.setVisibility(esAdministradorEmpresa ? View.VISIBLE : View.GONE);
-        binding.navReports.setEnabled(esAdministradorEmpresa);
-        binding.navReports.setClickable(esAdministradorEmpresa);
+        binding.navReports.setVisibility(View.VISIBLE);
+        binding.navReports.setEnabled(true);
+        binding.navReports.setClickable(true);
 
-        binding.navMap.setVisibility(esAdministradorEmpresa ? View.VISIBLE : View.GONE);
-        binding.navManagement.setVisibility(esAdministradorEmpresa ? View.VISIBLE : View.GONE);
-        binding.navManagement.setEnabled(esAdministradorEmpresa);
-        binding.navManagement.setClickable(esAdministradorEmpresa);
+        binding.navMap.setVisibility(mostrarMapa ? View.VISIBLE : View.GONE);
+        binding.navManagement.setVisibility(mostrarGestion ? View.VISIBLE : View.GONE);
+        binding.navManagement.setEnabled(mostrarGestion);
+        binding.navManagement.setClickable(mostrarGestion);
 
-        // Definir los destinos superiores de la navegación
         appBarConfiguration = new AppBarConfiguration.Builder(
                 R.id.IncidentListFragment, R.id.MapFragment, R.id.AlertsFragment,
                 R.id.AdminReportsFragment, R.id.ProfileFragment, R.id.BranchListFragment
@@ -179,32 +127,47 @@ public class MainActivity extends AppCompatActivity {
 
         NavigationUI.setupActionBarWithNavController(this, navController, appBarConfiguration);
 
-        // Configurar clics de la barra de navegación inferior
+        procesarIncidenteIntent(getIntent());
+        String pendingId = prefs.getString("PENDING_INCIDENT_ID", "");
+        if (!pendingId.isEmpty()) {
+            prefs.edit().remove("PENDING_INCIDENT_ID").apply();
+            navegarAlDetalleIncidente(pendingId);
+        }
+
         binding.navIncidents.setOnClickListener(v -> volverAIncidentes());
         binding.navMap.setOnClickListener(v -> {
-            if (!esAdministradorEmpresa) return;
-            if (navController.getCurrentDestination() != null && navController.getCurrentDestination().getId() != R.id.MapFragment) {
-                navController.navigate(R.id.MapFragment);
+            if (!mostrarMapa) return;
+            try {
+                if (navController.getCurrentDestination() != null && navController.getCurrentDestination().getId() != R.id.MapFragment) {
+                    navController.navigate(R.id.MapFragment);
+                }
+            } catch (Exception e) {
+                try {
+                    navController.navigate(R.id.MapFragment);
+                } catch (Exception ignored) {}
             }
         });
         binding.navManagement.setOnClickListener(v -> {
-            if (!esAdministradorEmpresa) return;
+            if (!mostrarGestion) return;
             if (navController.getCurrentDestination() != null && navController.getCurrentDestination().getId() != R.id.BranchListFragment) {
                 navController.navigate(R.id.BranchListFragment);
             }
         });
         binding.navReports.setOnClickListener(v -> {
-            if (!esAdministradorEmpresa) return;
-            if (navController.getCurrentDestination() != null && navController.getCurrentDestination().getId() != R.id.AdminReportsFragment) {
-                navController.navigate(R.id.AdminReportsFragment);
+            try {
+                if (navController.getCurrentDestination() != null && navController.getCurrentDestination().getId() != R.id.AdminReportsFragment) {
+                    navController.navigate(R.id.AdminReportsFragment);
+                }
+            } catch (Exception e) {
+                try {
+                    navController.navigate(R.id.AdminReportsFragment);
+                } catch (Exception ignored) {}
             }
         });
         binding.navProfile.setOnClickListener(v -> abrirPerfil());
 
-        // Botón flotante (+) exclusivo del usuario Solicitante para registrar incidentes
         binding.fab.setOnClickListener(v -> navController.navigate(R.id.AddIncidentFragment));
 
-        // Listener de cambios de pantalla para ajustar Toolbar, BottomBar y FAB dinámicamente
         navController.addOnDestinationChangedListener((controller, destination, arguments) -> {
             int id = destination.getId();
 
@@ -215,21 +178,18 @@ public class MainActivity extends AppCompatActivity {
             boolean enGestion = id == R.id.BranchListFragment;
             boolean enReportes = id == R.id.AdminReportsFragment;
 
-            // Actualizar estilo visual de la pestaña activa
             resaltarBotonNav(binding.navIncidents, enListado);
             resaltarBotonNav(binding.navMap, enMapa);
             resaltarBotonNav(binding.navManagement, enGestion);
             resaltarBotonNav(binding.navReports, enReportes);
             resaltarBotonNav(binding.navProfile, enPerfil);
 
-            // Ajustar visibilidad de barras superiores e inferiores
             binding.toolbar.setVisibility((enListado || enMapa || enGestion || enAlertas || enReportes) ? View.GONE : View.VISIBLE);
-            binding.bottomBar.setVisibility((enListado || enPerfil || enMapa || enGestion || enAlertas || enReportes) ? View.VISIBLE : View.GONE);
+            binding.bottomBar.setVisibility(View.VISIBLE);
 
-            boolean solicitante = "Solicitante".equalsIgnoreCase(prefs.getString("USER_ROLE", ""));
-            binding.fab.setVisibility(enListado && solicitante ? View.VISIBLE : View.GONE);
+            boolean esTecnico = "TECNICO".equalsIgnoreCase(rol);
+            binding.fab.setVisibility(enListado && !esTecnico ? View.VISIBLE : View.GONE);
 
-            // Ajustar el título en la Toolbar superior según el fragmento actual
             if (!enListado) {
                 String titulo;
                 if (id == R.id.MapFragment) titulo = "Mapa de empresas";
@@ -240,18 +200,14 @@ public class MainActivity extends AppCompatActivity {
                 else if (id == R.id.AddIncidentFragment) titulo = "Nuevo incidente";
                 else if (id == R.id.IncidentDetailFragment) titulo = "Detalle del incidente";
                 else if (id == R.id.AdminReportsFragment) titulo = "Reportes y métricas";
-                else titulo = destination.getLabel() == null ? "IncidentApp" : destination.getLabel().toString();
+                else titulo = destination.getLabel() == null ? "IncidentCaral" : destination.getLabel().toString();
 
                 binding.toolbar.setTitle(titulo);
             }
             invalidateOptionsMenu();
         });
-
-        solicitarPermisoNotificaciones();
-        procesarIntentNotificacion(getIntent());
     }
 
-    /** Regresa al listado principal de incidentes si se está en otra pantalla. */
     private void volverAIncidentes() {
         if (navController.getCurrentDestination() != null && navController.getCurrentDestination().getId() != R.id.IncidentListFragment) {
             navController.popBackStack(R.id.IncidentListFragment, false);
@@ -262,80 +218,15 @@ public class MainActivity extends AppCompatActivity {
         confirmarSalir();
     }
 
-    /** Muestra diálogo de confirmación para salir de la aplicación. */
     private void confirmarSalir() {
         new AlertDialog.Builder(this).setTitle("Cerrar sesión")
-                .setMessage("¿Deseas salir de IncidentApp?")
+                .setMessage("¿Deseas salir de IncidentCaral?")
                 .setNegativeButton("Cancelar", null)
                 .setPositiveButton("Salir", (d, w) -> salir()).show();
     }
 
-    /** Ejecuta la limpieza de sesión y redirige al inicio de sesión. */
     private void salir() {
-        String jwt = prefs != null ? prefs.getString("TOKEN_JWT", "") : "";
-        if (!jwt.isEmpty()) {
-            SesionHelper.eliminarFcmTokenServidor(this, jwt);
-        }
-        try {
-            com.google.firebase.messaging.FirebaseMessaging.getInstance().deleteToken();
-        } catch (Exception ignored) {}
-
-        SesionHelper.borrarHistorialCache(this, prefs.getInt("USER_ID", -1));
-
-        if (prefs != null) {
-            prefs.edit().clear().apply();
-        } else {
-            getSharedPreferences("USAT_SP", Context.MODE_PRIVATE).edit().clear().apply();
-        }
-
-        try {
-            Intent serviceIntent = new Intent(this, UbicacionTecnicoService.class);
-            stopService(serviceIntent);
-        } catch (Exception ignored) {}
-
-        Intent i = new Intent(this, LoginActivity.class);
-        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-        startActivity(i);
-        finish();
-    }
-
-    @Override
-    protected void onNewIntent(Intent intent) {
-        super.onNewIntent(intent);
-        setIntent(intent);
-        procesarIntentNotificacion(intent);
-    }
-
-    /** Procesa notificaciones al tocar avisos push redirigiendo a la pantalla de detalle del incidente. */
-    private void procesarIntentNotificacion(Intent intent) {
-        if (intent == null || navController == null) return;
-        int idIncidente = intent.getIntExtra("id_incidente", -1);
-        if (idIncidente <= 0 && prefs != null) {
-            idIncidente = prefs.getInt("PENDING_INCIDENT_ID", -1);
-            if (idIncidente > 0) {
-                prefs.edit().remove("PENDING_INCIDENT_ID").apply();
-            }
-        }
-        if (idIncidente > 0) {
-            Bundle args = new Bundle();
-            args.putInt("id_incidente", idIncidente);
-            try {
-                navController.navigate(R.id.IncidentDetailFragment, args);
-            } catch (Exception ignored) {}
-        }
-    }
-
-    /** Solicita el permiso POST_NOTIFICATIONS en Android 13+. */
-    private void solicitarPermisoNotificaciones() {
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
-            if (androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS)
-                    != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                registerForActivityResult(
-                        new androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
-                        isGranted -> {}
-                ).launch(android.Manifest.permission.POST_NOTIFICATIONS);
-            }
-        }
+        SesionHelper.cerrarSesionPorVencimiento(this);
     }
 
     @Override
@@ -343,60 +234,83 @@ public class MainActivity extends AppCompatActivity {
         return navController != null && NavigationUI.navigateUp(navController, appBarConfiguration) || super.onSupportNavigateUp();
     }
 
-    /** Navega hacia la pantalla de perfil del usuario. */
-    private void abrirPerfil() {
+    public void abrirPerfil() {
         if (navController.getCurrentDestination() != null && navController.getCurrentDestination().getId() != R.id.ProfileFragment) {
             navController.navigate(R.id.ProfileFragment);
         }
     }
 
-    /** Consulta asíncrona a la API para actualizar el indicador flotante (badge) de alertas pendientes. */
     public void actualizarContadorAlertas() {
-        if (prefs == null) return;
         TextView badge = findViewById(R.id.txt_alerts_badge);
         if (badge == null) return;
 
-        String token = prefs.getString("TOKEN_JWT", "");
+        SharedPreferences p = getSharedPreferences("USAT_SP", Context.MODE_PRIVATE);
+        String token = p.getString("TOKEN_JWT", "");
         if (token.isEmpty()) {
             badge.setVisibility(View.GONE);
             return;
         }
 
-        Retrofit retrofit = new Retrofit.Builder()
-                .baseUrl(getString(R.string.dominioWS))
-                .addConverterFactory(GsonConverterFactory.create())
-                .build();
+        SupabaseIncidentRepository.INSTANCE.contarNotificacionesPendientes(
+                androidx.lifecycle.LifecycleOwnerKt.getLifecycleScope(this),
+                new ResultCallback<Integer>() {
+                    @Override
+                    public void onSuccess(@NonNull Integer pendientes) {
+                        TextView badgeActual = findViewById(R.id.txt_alerts_badge);
+                        if (badgeActual == null || badgeActual != badge) return;
 
-        JCPyAnyApi api = retrofit.create(JCPyAnyApi.class);
+                        if (pendientes > 0) {
+                            badge.setVisibility(View.VISIBLE);
+                            badge.setText(pendientes > 9 ? "9+" : String.valueOf(pendientes));
+                        } else {
+                            badge.setVisibility(View.GONE);
+                        }
+                    }
 
-        api.contarNotificacionesPendientes("JWT " + token).enqueue(new Callback<RptaContadorNotificaciones>() {
-            @Override
-            public void onResponse(Call<RptaContadorNotificaciones> call, Response<RptaContadorNotificaciones> response) {
-                TextView badgeActual = findViewById(R.id.txt_alerts_badge);
-                if (badgeActual == null || badgeActual != badge) return;
-
-                if (!response.isSuccessful() || response.body() == null || response.body().getCode() != 1 || response.body().getData() == null) {
-                    return;
+                    @Override
+                    public void onError(@NonNull String message, boolean authExpired) {}
                 }
+        );
+    }
 
-                int pendientes = response.body().getData().getPendientes();
-                if (pendientes > 0) {
-                    badge.setVisibility(View.VISIBLE);
-                    badge.setText(pendientes > 9 ? "9+" : String.valueOf(pendientes));
-                } else {
-                    badge.setVisibility(View.GONE);
-                }
+    private void verificarPermisoNotificaciones() {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                androidx.activity.result.ActivityResultLauncher<String> requestPermissionLauncher =
+                        registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.RequestPermission(), isGranted -> {});
+                requestPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS);
             }
-
-            @Override
-            public void onFailure(Call<RptaContadorNotificaciones> call, Throwable t) {}
-        });
+        }
     }
 
     @Override
-    protected void onResume() {
-        super.onResume();
-        actualizarContadorAlertas();
-        refrescoContador.iniciar(); // Iniciar timer de 30 segundos
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        procesarIncidenteIntent(intent);
+    }
+
+    private void procesarIncidenteIntent(Intent intent) {
+        if (intent == null) return;
+        String idIncidente = intent.getStringExtra("incidente_id");
+        if (idIncidente == null || idIncidente.isEmpty()) {
+            idIncidente = intent.getStringExtra("id_incidente");
+        }
+        if (idIncidente != null && !idIncidente.isEmpty()) {
+            intent.removeExtra("incidente_id");
+            intent.removeExtra("id_incidente");
+            navegarAlDetalleIncidente(idIncidente);
+        }
+    }
+
+    private void navegarAlDetalleIncidente(String idIncidente) {
+        if (navController == null) return;
+        Bundle args = new Bundle();
+        args.putString("id_incidente", idIncidente);
+        try {
+            navController.navigate(R.id.IncidentDetailFragment, args);
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
     }
 }

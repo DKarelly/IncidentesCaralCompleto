@@ -4,17 +4,17 @@ import androidx.annotation.NonNull;
 
 /**
  * SucursalEntry
- * Objeto DTO que representa una sucursal de la empresa devuelta por la API Flask.
+ * Objeto DTO que representa una sucursal de la empresa.
  */
 public class SucursalEntry {
-    public final int id; // ID de la sucursal
+    public final String id; // UUID
     public final String nombre; // Nombre comercial
     public final String direccion; // Dirección física
     public final double latitud; // Coordenada de latitud GPS
     public final double longitud; // Coordenada de longitud GPS
-    public final Integer id_empresa; // ID de la empresa a la que pertenece
+    public final String id_empresa; // ID de la empresa
 
-    public SucursalEntry(int id, String nombre, String direccion, double latitud, double longitud, Integer id_empresa) {
+    public SucursalEntry(String id, String nombre, String direccion, double latitud, double longitud, String id_empresa) {
         this.id = id;
         this.nombre = nombre;
         this.direccion = direccion;
@@ -26,7 +26,6 @@ public class SucursalEntry {
     @NonNull
     @Override
     public String toString() {
-        // Formato mostrado dentro de los Spinners desplegables
-        return nombre + " (" + direccion + ")";
+        return nombre + " (" + (direccion != null ? direccion : "") + ")";
     }
 }

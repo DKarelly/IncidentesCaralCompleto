@@ -5,4 +5,8 @@
         name="incident_photos"
         path="incident_photos/" />
 
+    <cache-path
+        name="pdf_reports"
+        path="pdf_reports/" />
+
 </paths>

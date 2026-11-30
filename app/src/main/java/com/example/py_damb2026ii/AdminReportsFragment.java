@@ -2,14 +2,18 @@ package com.example.py_damb2026ii;
 
 import android.app.DatePickerDialog;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.RectF;
+import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.pdf.PdfDocument;
 import android.os.Bundle;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -19,114 +23,101 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 
-import com.example.py_damb2026ii.Interface.JCPyAnyApi;
 import com.example.py_damb2026ii.databinding.FragmentAdminReportsBinding;
-import com.example.py_damb2026ii.model.RptaEstadisticasAdministrador;
-import com.example.py_damb2026ii.model.RptaObtenerSucursales;
-import com.example.py_damb2026ii.network.SucursalEntry;
+import com.example.py_damb2026ii.repository.DiaCountDto;
+import com.example.py_damb2026ii.repository.EstadoCountDto;
+import com.example.py_damb2026ii.repository.EstadisticasAdminDto;
+import com.example.py_damb2026ii.repository.PrioridadCountDto;
+import com.example.py_damb2026ii.repository.RendimientoTecnicosResponseDto;
+import com.example.py_damb2026ii.repository.ResultCallback;
+import com.example.py_damb2026ii.repository.SucursalDto;
+import com.example.py_damb2026ii.repository.SupabaseIncidentRepository;
+import com.example.py_damb2026ii.repository.TecnicoRendimientoDto;
+import com.example.py_damb2026ii.util.RolHelper;
+import com.example.py_damb2026ii.util.SesionHelper;
 import com.google.android.material.snackbar.Snackbar;
 
+import java.io.OutputStream;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 
-import retrofit2.Call;
-import retrofit2.Callback;
-import retrofit2.Response;
-import retrofit2.Retrofit;
-import retrofit2.converter.gson.GsonConverterFactory;
-import com.example.py_damb2026ii.util.RefrescoPeriodico;
-
 /**
  * AdminReportsFragment
- * Pantalla de reportes, métricas y estadísticas para administradores.
- * Permite filtrar por rango de fechas y sucursales, mostrando indicadores de rendimiento (KPIs),
- * distribución por categoría/prioridad y gráficos métricos.
+ * Pantalla de reportes, métricas, rendimiento de técnicos y exportación a PDF para administradores.
  */
 public class AdminReportsFragment extends Fragment {
 
-    // ViewBinding para acceder a las vistas del layout fragment_admin_reports.xml
     private FragmentAdminReportsBinding binding;
-
-    // SharedPreferences para recuperar el token JWT de autenticación
     private SharedPreferences sharedPref;
 
-    // Cliente Retrofit para consumir los endpoints de estadísticas y sucursales
-    private JCPyAnyApi api;
-
-    // Fechas seleccionadas para el reporte en formato YYYY-MM-DD
     private String fechaInicio;
     private String fechaFin;
 
-    // Lista de sucursales disponibles para poblar el Spinner de filtros
     private final List<SucursalFiltro> opcionesSucursales = new ArrayList<>();
-
-    // Bandera para evitar llamadas duplicadas simultáneas a la API de estadísticas
     private boolean consultandoEstadisticas = false;
 
-    // Temporizador periódico para actualizar métricas automáticamente cada 30 segundos
-    private final RefrescoPeriodico refrescoReportes =
-            new RefrescoPeriodico(30000, () -> cargarEstadisticas(true));
-
-    // Listas para almacenar los ítems de los gráficos de prioridad y estado
     private List<ChartItem> datosPrioridad = new ArrayList<>();
     private List<ChartItem> datosEstado = new ArrayList<>();
-
-    // Vista personalizada de gráfico circular tipo dona (DonutChartView)
     private DonutChartView donutChart;
-
-    // Estado del gráfico circular: true = muestra prioridades, false = muestra estados
     private boolean mostrandoPrioridad = true;
 
-    public AdminReportsFragment() {
-        // Constructor público vacío requerido por el framework de Android
+    private RendimientoTecnicosResponseDto ultimoRendimientoTecnicos = null;
+    private boolean mostrandoTopTecnicos = true;
+    private EstadisticasAdminDto ultimoEstadisticasAdmin = null;
+    private ActivityResultLauncher<String> pdfExportLauncher;
+
+    public AdminReportsFragment() {}
+
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        pdfExportLauncher = registerForActivityResult(
+                new ActivityResultContracts.CreateDocument("application/pdf"),
+                uri -> {
+                    if (uri != null && ultimoEstadisticasAdmin != null) {
+                        generarYGuardarPdf(uri);
+                    }
+                }
+        );
     }
 
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
-        // 1. Inicializar SharedPreferences "USAT_SP"
         sharedPref = requireActivity().getSharedPreferences("USAT_SP", Context.MODE_PRIVATE);
-        // 2. Inflar la vista usando ViewBinding
         binding = FragmentAdminReportsBinding.inflate(inflater, container, false);
 
-        // 3. Configurar el cliente HTTP Retrofit con la URL base de la API
-        Retrofit retrofit = new Retrofit.Builder()
-                .baseUrl(getString(R.string.dominioWS))
-                .addConverterFactory(GsonConverterFactory.create())
-                .build();
+        boolean puedeExportar = RolHelper.puedeGestionar(requireContext());
+        binding.btnExportPdf.setVisibility(puedeExportar ? View.VISIBLE : View.GONE);
+        binding.btnExportPdf.setEnabled(puedeExportar);
+        binding.btnExportPdf.setClickable(puedeExportar);
+        binding.btnExportPdf.setOnClickListener(v -> exportarPdf());
 
-        api = retrofit.create(JCPyAnyApi.class);
-
-        // 4. Inicializar componentes visuales de fechas, gráfico dona y eventos
         configurarFechasIniciales();
         configurarGrafico();
         configurarEventos();
         configurarSpinnerInicial();
 
-        // 5. Cargar datos reales desde el servidor remoto
         cargarSucursales();
         cargarEstadisticas();
 
         return binding.getRoot();
     }
 
-    // =====================================================
-    // MANEJADOR DE FECHAS
-    // =====================================================
-
-    /** Configura por defecto el rango de fechas para abarcar la semana en curso. */
     private void configurarFechasIniciales() {
         Calendar inicio = Calendar.getInstance();
-        int diferencia = (inicio.get(Calendar.DAY_OF_WEEK) + 5) % 7;
-        inicio.add(Calendar.DAY_OF_MONTH, -diferencia);
+        inicio.add(Calendar.DAY_OF_MONTH, -30);
 
-        Calendar fin = (Calendar) inicio.clone();
-        fin.add(Calendar.DAY_OF_MONTH, 6);
+        Calendar fin = Calendar.getInstance();
 
         SimpleDateFormat formato = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
         fechaInicio = formato.format(inicio.getTime());
@@ -135,20 +126,17 @@ public class AdminReportsFragment extends Fragment {
         actualizarTextosFechas();
     }
 
-    /** Actualiza los textos mostrados en los botones de selección de fecha. */
     private void actualizarTextosFechas() {
         if (binding == null) return;
         binding.btnFechaInicio.setText("Desde " + fechaVista(fechaInicio));
         binding.btnFechaFin.setText("Hasta " + fechaVista(fechaFin));
     }
 
-    /** Convierte el formato de fecha YYYY-MM-DD a DD/MM/YYYY para la interfaz. */
     private String fechaVista(String fecha) {
         if (fecha == null || fecha.length() != 10) return "";
         return fecha.substring(8, 10) + "/" + fecha.substring(5, 7) + "/" + fecha.substring(0, 4);
     }
 
-    /** Muestra un selector DatePickerDialog para elegir la fecha de inicio o fin del reporte. */
     private void mostrarSelectorFecha(boolean esInicio) {
         String fechaActual = esInicio ? fechaInicio : fechaFin;
         String[] partes = fechaActual.split("-");
@@ -182,34 +170,32 @@ public class AdminReportsFragment extends Fragment {
         dialog.show();
     }
 
-    // =====================================================
-    // CONFIGURACIÓN DE EVENTOS
-    // =====================================================
-
-    /** Configura los listeners de clic para botones de fecha, aplicar filtros y alternar gráficos. */
     private void configurarEventos() {
         binding.btnFechaInicio.setOnClickListener(v -> mostrarSelectorFecha(true));
         binding.btnFechaFin.setOnClickListener(v -> mostrarSelectorFecha(false));
         binding.btnAplicarFiltros.setOnClickListener(v -> cargarEstadisticas());
 
-        // Botón para mostrar gráfico de Prioridad
         binding.btnReportePrioridad.setOnClickListener(v -> {
             mostrandoPrioridad = true;
             actualizarGraficoSeleccionado();
         });
 
-        // Botón para mostrar gráfico de Estado
         binding.btnReporteEstado.setOnClickListener(v -> {
             mostrandoPrioridad = false;
             actualizarGraficoSeleccionado();
         });
+
+        binding.btnTecnicosTop.setOnClickListener(v -> {
+            mostrandoTopTecnicos = true;
+            renderizarRendimientoTecnicos();
+        });
+
+        binding.btnTecnicosMenor.setOnClickListener(v -> {
+            mostrandoTopTecnicos = false;
+            renderizarRendimientoTecnicos();
+        });
     }
 
-    // =====================================================
-    // SUCURSALES (SPINNER DE FILTRO)
-    // =====================================================
-
-    /** Configura el Spinner de sucursales con el elemento por defecto "Todas las sucursales". */
     private void configurarSpinnerInicial() {
         opcionesSucursales.clear();
         opcionesSucursales.add(new SucursalFiltro(null, "Todas las sucursales"));
@@ -221,58 +207,50 @@ public class AdminReportsFragment extends Fragment {
         binding.spinnerSucursalReportes.setAdapter(adapter);
     }
 
-    /** Carga asíncronamente el listado de sucursales desde la API para poblar el Spinner. */
     private void cargarSucursales() {
-        String token = sharedPref.getString("TOKEN_JWT", "");
-        if (token.isEmpty()) return;
+        SupabaseIncidentRepository.INSTANCE.listarSucursales(
+                androidx.lifecycle.LifecycleOwnerKt.getLifecycleScope(this),
+                new ResultCallback<List<SucursalDto>>() {
+                    @Override
+                    public void onSuccess(@NonNull List<SucursalDto> data) {
+                        if (!isAdded() || binding == null) return;
 
-        api.obtenerSucursales("JWT " + token).enqueue(new Callback<RptaObtenerSucursales>() {
-            @Override
-            public void onResponse(@NonNull Call<RptaObtenerSucursales> call, @NonNull Response<RptaObtenerSucursales> response) {
-                if (!isAdded() || binding == null) return;
-                RptaObtenerSucursales resultado = response.body();
+                        opcionesSucursales.clear();
+                        opcionesSucursales.add(new SucursalFiltro(null, "Todas las sucursales"));
 
-                if (!response.isSuccessful() || resultado == null || resultado.getCode() != 1 || resultado.getData() == null) {
-                    mostrarMensaje("No se pudieron cargar las sucursales");
-                    return;
-                }
+                        for (SucursalDto sucursal : data) {
+                            if (sucursal != null) {
+                                opcionesSucursales.add(new SucursalFiltro(sucursal.getId(), sucursal.getNombre()));
+                            }
+                        }
 
-                opcionesSucursales.clear();
-                opcionesSucursales.add(new SucursalFiltro(null, "Todas las sucursales"));
+                        ArrayAdapter<SucursalFiltro> adapter = new ArrayAdapter<>(
+                                requireContext(), android.R.layout.simple_spinner_item, opcionesSucursales
+                        );
+                        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+                        binding.spinnerSucursalReportes.setAdapter(adapter);
+                        binding.spinnerSucursalReportes.setSelection(0);
+                    }
 
-                for (SucursalEntry sucursal : resultado.getData()) {
-                    if (sucursal != null) {
-                        opcionesSucursales.add(new SucursalFiltro(sucursal.id, sucursal.nombre));
+                    @Override
+                    public void onError(@NonNull String message, boolean authExpired) {
+                        if (!isAdded() || binding == null) return;
+                        if (authExpired) {
+                            SesionHelper.cerrarSesionPorVencimiento(requireContext());
+                            return;
+                        }
+                        mostrarMensaje("No se pudieron cargar las sucursales: " + message);
                     }
                 }
-
-                ArrayAdapter<SucursalFiltro> adapter = new ArrayAdapter<>(
-                        requireContext(), android.R.layout.simple_spinner_item, opcionesSucursales
-                );
-                adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-                binding.spinnerSucursalReportes.setAdapter(adapter);
-                binding.spinnerSucursalReportes.setSelection(0);
-            }
-
-            @Override
-            public void onFailure(@NonNull Call<RptaObtenerSucursales> call, @NonNull Throwable t) {
-                if (!isAdded() || binding == null) return;
-                mostrarMensaje("Error al consultar las sucursales");
-            }
-        });
+        );
     }
-
-    // =====================================================
-    // CONSULTA DE ESTADÍSTICAS Y MÉTRICAS
-    // =====================================================
 
     private void cargarEstadisticas() {
         cargarEstadisticas(false);
     }
 
-    /** Realiza la petición HTTP GET de estadísticas al backend filtrando por fechas y sucursal. */
     private void cargarEstadisticas(boolean silencioso) {
-        if (binding == null || api == null || consultandoEstadisticas) return;
+        if (binding == null || consultandoEstadisticas) return;
 
         String token = sharedPref.getString("TOKEN_JWT", "");
         if (token.isEmpty()) {
@@ -280,10 +258,10 @@ public class AdminReportsFragment extends Fragment {
             return;
         }
 
-        Integer idSucursal = null;
+        String idSucursalStr = null;
         Object seleccion = binding.spinnerSucursalReportes.getSelectedItem();
         if (seleccion instanceof SucursalFiltro) {
-            idSucursal = ((SucursalFiltro) seleccion).id;
+            idSucursalStr = ((SucursalFiltro) seleccion).id;
         }
 
         consultandoEstadisticas = true;
@@ -293,85 +271,373 @@ public class AdminReportsFragment extends Fragment {
             binding.txtEstadoReportes.setText("Consultando estadísticas...");
         }
 
-        api.obtenerEstadisticasAdministrador("JWT " + token, fechaInicio, fechaFin, idSucursal)
-                .enqueue(new Callback<RptaEstadisticasAdministrador>() {
+        SupabaseIncidentRepository.INSTANCE.obtenerEstadisticasAdmin(
+                fechaInicio,
+                fechaFin,
+                idSucursalStr,
+                androidx.lifecycle.LifecycleOwnerKt.getLifecycleScope(this),
+                new ResultCallback<EstadisticasAdminDto>() {
                     @Override
-                    public void onResponse(@NonNull Call<RptaEstadisticasAdministrador> call, @NonNull Response<RptaEstadisticasAdministrador> response) {
+                    public void onSuccess(@NonNull EstadisticasAdminDto data) {
                         consultandoEstadisticas = false;
                         if (!isAdded() || binding == null) return;
                         if (!silencioso) binding.btnAplicarFiltros.setEnabled(true);
 
-                        // Manejo de token expirado (HTTP 401)
-                        if (response.code() == 401) {
-                            com.example.py_damb2026ii.util.SesionHelper.cerrarSesionPorVencimiento(requireContext());
-                            return;
-                        }
-
-                        RptaEstadisticasAdministrador resultado = response.body();
-                        if (!response.isSuccessful() || resultado == null || resultado.getCode() != 1 || resultado.getData() == null) {
-                            if (!silencioso) {
-                                binding.txtEstadoReportes.setVisibility(View.VISIBLE);
-                                binding.txtEstadoReportes.setText("No se pudieron cargar las estadísticas. HTTP " + response.code());
-                            }
-                            return;
-                        }
-
-                        // Actualizar tarjetas de métricas, gráfico circular y barras semanales
-                        actualizarMetricas(resultado.getData());
-                        convertirDatosGraficos(resultado.getData());
-                        renderizarBarrasSemana(resultado.getData());
+                        ultimoEstadisticasAdmin = data;
+                        actualizarMetricas(data);
+                        convertirDatosGraficos(data);
+                        renderizarBarrasSemana(data);
                         actualizarGraficoSeleccionado();
 
                         binding.txtEstadoReportes.setVisibility(View.GONE);
                     }
 
                     @Override
-                    public void onFailure(@NonNull Call<RptaEstadisticasAdministrador> call, @NonNull Throwable t) {
+                    public void onError(@NonNull String message, boolean authExpired) {
                         consultandoEstadisticas = false;
                         if (!isAdded() || binding == null) return;
+                        if (!silencioso) binding.btnAplicarFiltros.setEnabled(true);
+
+                        if (authExpired) {
+                            SesionHelper.cerrarSesionPorVencimiento(requireContext());
+                            return;
+                        }
+
                         if (!silencioso) {
-                            binding.btnAplicarFiltros.setEnabled(true);
                             binding.txtEstadoReportes.setVisibility(View.VISIBLE);
-                            binding.txtEstadoReportes.setText("No se pudo conectar con el servidor");
+                            binding.txtEstadoReportes.setText(message);
                         }
                     }
+                }
+        );
+
+        SupabaseIncidentRepository.INSTANCE.obtenerRendimientoTecnicos(
+                fechaInicio,
+                fechaFin,
+                idSucursalStr,
+                10,
+                androidx.lifecycle.LifecycleOwnerKt.getLifecycleScope(this),
+                new ResultCallback<RendimientoTecnicosResponseDto>() {
+                    @Override
+                    public void onSuccess(@NonNull RendimientoTecnicosResponseDto rendimiento) {
+                        if (!isAdded() || binding == null) return;
+                        ultimoRendimientoTecnicos = rendimiento;
+                        renderizarRendimientoTecnicos();
+                    }
+
+                    @Override
+                    public void onError(@NonNull String message, boolean authExpired) {
+                        if (!isAdded() || binding == null) return;
+                        if (authExpired) {
+                            SesionHelper.cerrarSesionPorVencimiento(requireContext());
+                            return;
+                        }
+                        ultimoRendimientoTecnicos = null;
+                        renderizarRendimientoTecnicos();
+                    }
+                }
+        );
+    }
+
+    private void renderizarRendimientoTecnicos() {
+        if (binding == null) return;
+        binding.layoutRendimientoTecnicos.removeAllViews();
+        if (ultimoRendimientoTecnicos == null) {
+            TextView vacio = crearTexto("Sin técnicos en este período", 12, R.color.textSecondary);
+            binding.layoutRendimientoTecnicos.addView(vacio);
+            return;
+        }
+
+        List<TecnicoRendimientoDto> lista = mostrandoTopTecnicos ? ultimoRendimientoTecnicos.getTop() : ultimoRendimientoTecnicos.getMenor();
+        if (lista == null || lista.isEmpty()) {
+            TextView vacio = crearTexto("Sin técnicos en este período", 12, R.color.textSecondary);
+            binding.layoutRendimientoTecnicos.addView(vacio);
+            return;
+        }
+
+        for (TecnicoRendimientoDto tec : lista) {
+            LinearLayout fila = new LinearLayout(requireContext());
+            fila.setOrientation(LinearLayout.HORIZONTAL);
+            fila.setGravity(Gravity.CENTER_VERTICAL);
+            fila.setPadding(0, dp(6), 0, dp(6));
+
+            TextView pos = crearTexto("#" + tec.getPosicion(), 12, R.color.caral_green);
+            pos.setTypeface(Typeface.DEFAULT_BOLD);
+            LinearLayout.LayoutParams posParams = new LinearLayout.LayoutParams(dp(28), ViewGroup.LayoutParams.WRAP_CONTENT);
+            fila.addView(pos, posParams);
+
+            LinearLayout datos = new LinearLayout(requireContext());
+            datos.setOrientation(LinearLayout.VERTICAL);
+            TextView nombre = crearTexto(tec.getNombre(), 13, R.color.textPrimary);
+            nombre.setTypeface(Typeface.DEFAULT_BOLD);
+            TextView sucursal = crearTexto(tec.getSucursalNombre(), 11, R.color.textSecondary);
+            datos.addView(nombre);
+            datos.addView(sucursal);
+
+            LinearLayout.LayoutParams datosParams = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            fila.addView(datos, datosParams);
+
+            String tiempoStr = tec.getTiempoPromedioHoras() != null ? String.format(Locale.US, "%.1fh", tec.getTiempoPromedioHoras()) : "—";
+            TextView stats = crearTexto("Res: " + tec.getResueltos() + " | Asig: " + tec.getAsignados() + " | Prom: " + tiempoStr, 11, R.color.textSecondary);
+            stats.setGravity(Gravity.END);
+            LinearLayout.LayoutParams statsParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            fila.addView(stats, statsParams);
+
+            binding.layoutRendimientoTecnicos.addView(fila);
+        }
+    }
+
+    private interface PdfTask {
+        void draw(Canvas canvas, float printableWidth);
+    }
+
+    private void exportarPdf() {
+        if (ultimoEstadisticasAdmin == null) {
+            mostrarMensaje("Espere a que carguen las estadísticas para exportar");
+            return;
+        }
+        String fileName = "Reporte_CARAL_" + fechaInicio + "_" + fechaFin + ".pdf";
+        pdfExportLauncher.launch(fileName);
+    }
+
+    private void drawHorizontalBarChart(Canvas canvas, Paint paint, float startX, float startY, float width, List<ChartItem> items) {
+        if (items == null || items.isEmpty()) return;
+        int maxVal = 0;
+        for (ChartItem item : items) {
+            maxVal = Math.max(maxVal, item.total);
+        }
+        if (maxVal == 0) maxVal = 1;
+
+        float curY = startY;
+        paint.setTextSize(10);
+        for (ChartItem item : items) {
+            paint.setTypeface(Typeface.DEFAULT_BOLD);
+            paint.setColor(Color.parseColor("#26342C"));
+            int totalP = sumarTotales(items);
+            int pct = totalP > 0 ? Math.round(item.total * 100f / totalP) : 0;
+            canvas.drawText(item.nombre + ": " + item.total + " (" + pct + "%)", startX, curY + 10, paint);
+
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(Color.parseColor("#EAF3EC"));
+            float barStartX = startX + 110;
+            float barMaxWidth = width - 150;
+            canvas.drawRect(barStartX, curY, barStartX + barMaxWidth, curY + 12, paint);
+
+            float fillWidth = barMaxWidth * item.total / maxVal;
+            paint.setColor(item.color != 0 ? item.color : Color.parseColor("#197348"));
+            canvas.drawRect(barStartX, curY, barStartX + fillWidth, curY + 12, paint);
+
+            curY += 24;
+        }
+    }
+
+    private void generarYGuardarPdf(android.net.Uri uri) {
+        new Thread(() -> {
+            try {
+                PdfDocument document = new PdfDocument();
+                Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+                int pageWidth = 595;
+                int pageHeight = 842;
+                int margin = 40;
+                float printableWidth = pageWidth - (margin * 2);
+
+                List<PdfTask> drawTasks = new ArrayList<>();
+
+                // Task 1: Header, Applied Filters & Summary
+                drawTasks.add((canvas, width) -> {
+                    float y = 40;
+                    try {
+                        android.graphics.Bitmap logo = android.graphics.BitmapFactory.decodeResource(getResources(), R.drawable.logo_molino);
+                        if (logo != null) {
+                            android.graphics.Bitmap scaled = android.graphics.Bitmap.createScaledBitmap(logo, 48, 48, true);
+                            canvas.drawBitmap(scaled, 40, y, paint);
+                        }
+                    } catch (Exception ignored) {}
+
+                    paint.setColor(Color.parseColor("#197348"));
+                    paint.setTextSize(18);
+                    paint.setTypeface(Typeface.DEFAULT_BOLD);
+                    canvas.drawText("Molino CARAL S.A.C.", 98, y + 30, paint);
+
+                    paint.setColor(Color.parseColor("#197348"));
+                    paint.setStrokeWidth(2f);
+                    canvas.drawLine(40, y + 50, 555, y + 50, paint);
+
+                    float curY = y + 75;
+                    paint.setColor(Color.parseColor("#26342C"));
+                    paint.setTextSize(15);
+                    canvas.drawText("Reporte de incidentes y métricas", 40, curY, paint);
+
+                    curY += 22;
+                    paint.setTextSize(11);
+                    paint.setColor(Color.parseColor("#496052"));
+                    canvas.drawText("Filtros aplicados — Rango: " + fechaInicio + " al " + fechaFin, 40, curY, paint);
+
+                    Object seleccion = binding.spinnerSucursalReportes.getSelectedItem();
+                    String sucursalNombre = seleccion != null ? seleccion.toString() : "Todas";
+                    curY += 16;
+                    canvas.drawText("Sucursal seleccionada: " + sucursalNombre, 40, curY, paint);
+
+                    SimpleDateFormat sdf = new SimpleDateFormat("dd MMM. yyyy · h:mm a", new Locale("es", "ES"));
+                    curY += 16;
+                    canvas.drawText("Fecha y hora de generación: " + sdf.format(new Date()), 40, curY, paint);
+
+                    curY += 28;
+                    paint.setTypeface(Typeface.DEFAULT_BOLD);
+                    paint.setTextSize(13);
+                    paint.setColor(Color.parseColor("#197348"));
+                    canvas.drawText("Resumen del período", 40, curY, paint);
+
+                    curY += 18;
+                    paint.setTypeface(Typeface.DEFAULT);
+                    paint.setTextSize(11);
+                    paint.setColor(Color.parseColor("#26342C"));
+                    canvas.drawText("• Total incidentes período: " + ultimoEstadisticasAdmin.getTotalIncidentesPeriodo(), 50, curY, paint);
+                    curY += 16;
+                    canvas.drawText("• Total resueltos: " + ultimoEstadisticasAdmin.getTotalResueltosPeriodo(), 50, curY, paint);
+                    curY += 16;
+                    double avgH = ultimoEstadisticasAdmin.getTiempoPromedioResolucionHoras() != null ? ultimoEstadisticasAdmin.getTiempoPromedioResolucionHoras() : 0.0;
+                    canvas.drawText("• Tiempo promedio de resolución: " + String.format(Locale.US, "%.1f horas", avgH), 50, curY, paint);
                 });
+
+                // Task 2: Incidentes por Prioridad (con gráfico de barras)
+                drawTasks.add((canvas, width) -> {
+                    float curY = 50;
+                    paint.setTypeface(Typeface.DEFAULT_BOLD);
+                    paint.setTextSize(14);
+                    paint.setColor(Color.parseColor("#197348"));
+                    canvas.drawText("Incidentes por Prioridad", 40, curY, paint);
+
+                    curY += 25;
+                    drawHorizontalBarChart(canvas, paint, 40, curY, width, datosPrioridad);
+                });
+
+                // Task 3: Incidentes por Estado (con gráfico de barras)
+                drawTasks.add((canvas, width) -> {
+                    float curY = 50;
+                    paint.setTypeface(Typeface.DEFAULT_BOLD);
+                    paint.setTextSize(14);
+                    paint.setColor(Color.parseColor("#197348"));
+                    canvas.drawText("Incidentes por Estado", 40, curY, paint);
+
+                    curY += 25;
+                    drawHorizontalBarChart(canvas, paint, 40, curY, width, datosEstado);
+                });
+
+                // Task 4: Rendimiento de Técnicos
+                drawTasks.add((canvas, width) -> {
+                    float curY = 50;
+                    paint.setTypeface(Typeface.DEFAULT_BOLD);
+                    paint.setTextSize(14);
+                    paint.setColor(Color.parseColor("#197348"));
+                    canvas.drawText("Rendimiento de Técnicos", 40, curY, paint);
+
+                    curY += 22;
+                    paint.setTypeface(Typeface.DEFAULT);
+                    paint.setTextSize(11);
+                    paint.setColor(Color.parseColor("#26342C"));
+                    if (ultimoRendimientoTecnicos != null) {
+                        paint.setTypeface(Typeface.DEFAULT_BOLD);
+                        canvas.drawText("--- Top Técnicos ---", 40, curY, paint);
+                        paint.setTypeface(Typeface.DEFAULT);
+                        curY += 18;
+                        for (TecnicoRendimientoDto t : ultimoRendimientoTecnicos.getTop()) {
+                            String sucName = t.getSucursalNombre() != null ? t.getSucursalNombre() : "—";
+                            String tProm = t.getTiempoPromedioHoras() != null ? String.format(Locale.US, "%.1fh", t.getTiempoPromedioHoras()) : "—";
+                            canvas.drawText("#" + t.getPosicion() + " " + t.getNombre() + " (" + sucName + ") — Resueltos: " + t.getResueltos() + " | Asig: " + t.getAsignados() + " | Prom: " + tProm, 50, curY, paint);
+                            curY += 16;
+                        }
+                        curY += 10;
+                        paint.setTypeface(Typeface.DEFAULT_BOLD);
+                        canvas.drawText("--- Menor Resolución ---", 40, curY, paint);
+                        paint.setTypeface(Typeface.DEFAULT);
+                        curY += 18;
+                        for (TecnicoRendimientoDto t : ultimoRendimientoTecnicos.getMenor()) {
+                            String sucName = t.getSucursalNombre() != null ? t.getSucursalNombre() : "—";
+                            String tProm = t.getTiempoPromedioHoras() != null ? String.format(Locale.US, "%.1fh", t.getTiempoPromedioHoras()) : "—";
+                            canvas.drawText("#" + t.getPosicion() + " " + t.getNombre() + " (" + sucName + ") — Resueltos: " + t.getResueltos() + " | Asig: " + t.getAsignados() + " | Prom: " + tProm, 50, curY, paint);
+                            curY += 16;
+                        }
+                    } else {
+                        canvas.drawText("Sin datos de técnicos en este período.", 50, curY, paint);
+                    }
+                });
+
+                int totalPages = drawTasks.size();
+                for (int i = 0; i < totalPages; i++) {
+                    PdfDocument.PageInfo pInfo = new PdfDocument.PageInfo.Builder(pageWidth, pageHeight, i + 1).create();
+                    PdfDocument.Page page = document.startPage(pInfo);
+                    Canvas canvas = page.getCanvas();
+
+                    drawTasks.get(i).draw(canvas, printableWidth);
+
+                    // Footer
+                    paint.setTypeface(Typeface.DEFAULT);
+                    paint.setTextSize(9);
+                    paint.setColor(Color.parseColor("#496052"));
+                    canvas.drawText("Página " + (i + 1) + " de " + totalPages, pageWidth - margin - 80, pageHeight - 25, paint);
+                    canvas.drawText("Molino CARAL S.A.C. — Reporte Gerencial", margin, pageHeight - 25, paint);
+
+                    document.finishPage(page);
+                }
+
+                OutputStream fos = requireContext().getContentResolver().openOutputStream(uri);
+                if (fos != null) {
+                    document.writeTo(fos);
+                    fos.close();
+                }
+                document.close();
+
+                requireActivity().runOnUiThread(() -> {
+                    Snackbar snackbar = Snackbar.make(binding.getRoot(), "PDF exportado correctamente con gráficos y filtros", Snackbar.LENGTH_LONG);
+                    snackbar.setAction("Abrir", v -> abrirPdf(uri));
+                    snackbar.show();
+                });
+            } catch (Exception e) {
+                Log.e("EXPORT_PDF", "Error generando PDF", e);
+                requireActivity().runOnUiThread(() -> mostrarMensaje("Error al generar PDF: " + e.getMessage()));
+            }
+        }).start();
     }
 
-    // =====================================================
-    // ACTUALIZACIÓN DE TARJETAS Y GRÁFICOS
-    // =====================================================
-
-    /** Actualiza los valores numéricos de las tarjetas de indicadores de rendimiento (KPIs). */
-    private void actualizarMetricas(RptaEstadisticasAdministrador.Data data) {
-        RptaEstadisticasAdministrador.Metricas metricas = data.getMetricas();
-        if (metricas == null) return;
-
-        binding.txtMetricAbiertos.setText(String.valueOf(metricas.getAbiertos()));
-        binding.txtMetricResueltos.setText(String.valueOf(metricas.getResueltos_hoy()));
-        binding.txtMetricSla.setText(String.valueOf(metricas.getSla_incumplidos()));
-        binding.txtTotalResueltosSemana.setText(data.getTotal_resueltos_periodo() + " total");
+    private void abrirPdf(android.net.Uri uri) {
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW);
+            intent.setDataAndType(uri, "application/pdf");
+            intent.setFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(intent);
+        } catch (Exception e) {
+            mostrarMensaje("No hay aplicación para abrir PDF");
+        }
     }
 
-    /** Mapea los datos brutos de la API a elementos de gráfico (ChartItem) con sus colores asignados. */
-    private void convertirDatosGraficos(RptaEstadisticasAdministrador.Data data) {
+    private void actualizarMetricas(EstadisticasAdminDto data) {
+        if (data == null) return;
+        binding.txtMetricAbiertos.setText(String.valueOf(data.getTotalIncidentesPeriodo()));
+        binding.txtMetricResueltos.setText(String.valueOf(data.getTotalResueltosPeriodo()));
+        double avg = data.getTiempoPromedioResolucionHoras() != null ? data.getTiempoPromedioResolucionHoras() : 0.0;
+        binding.txtMetricSla.setText(String.format(Locale.US, "%.1fh", avg));
+        binding.txtTotalResueltosSemana.setText(data.getTotalResueltosPeriodo() + " total");
+    }
+
+    private void convertirDatosGraficos(EstadisticasAdminDto data) {
         datosPrioridad = new ArrayList<>();
         datosEstado = new ArrayList<>();
 
-        if (data.getPor_prioridad() != null) {
-            for (RptaEstadisticasAdministrador.DistribucionPrioridad item : data.getPor_prioridad()) {
+        if (data.getPorPrioridad() != null) {
+            for (PrioridadCountDto item : data.getPorPrioridad()) {
                 datosPrioridad.add(new ChartItem(item.getPrioridad(), item.getTotal(), colorPrioridad(item.getPrioridad())));
             }
         }
 
-        if (data.getPor_estado() != null) {
-            for (RptaEstadisticasAdministrador.DistribucionEstado item : data.getPor_estado()) {
+        if (data.getPorEstado() != null) {
+            for (EstadoCountDto item : data.getPorEstado()) {
                 datosEstado.add(new ChartItem(item.getEstado(), item.getTotal(), colorEstado(item.getEstado())));
             }
         }
     }
 
-    /** Asigna colores distintivos según la prioridad del incidente. */
     private int colorPrioridad(String prioridad) {
         if ("Alta".equalsIgnoreCase(prioridad)) return Color.parseColor("#D27670");
         if ("Media".equalsIgnoreCase(prioridad)) return Color.parseColor("#EFC16E");
@@ -379,16 +645,14 @@ public class AdminReportsFragment extends Fragment {
         return Color.parseColor("#91A7B5");
     }
 
-    /** Asigna colores distintivos según el estado del incidente. */
     private int colorEstado(String estado) {
         if ("Abierto".equalsIgnoreCase(estado)) return Color.parseColor("#D27670");
         if ("En proceso".equalsIgnoreCase(estado)) return Color.parseColor("#EFC16E");
         if ("Resuelto".equalsIgnoreCase(estado)) return Color.parseColor("#579879");
-        if ("Cerrado".equalsIgnoreCase(estado)) return Color.parseColor("#4E7D9A");
+        if ("Cerrado".equalsIgnoreCase(estado)) return androidx.core.content.ContextCompat.getColor(requireContext(), R.color.caral_green);
         return Color.parseColor("#91A7B5");
     }
 
-    /** Añade la vista personalizada DonutChartView al contenedor de diseño. */
     private void configurarGrafico() {
         donutChart = new DonutChartView(requireContext());
         FrameLayout.LayoutParams parametros = new FrameLayout.LayoutParams(
@@ -397,7 +661,6 @@ public class AdminReportsFragment extends Fragment {
         binding.containerDonutChart.addView(donutChart, 0, parametros);
     }
 
-    /** Refresca el gráfico circular de dona según el botón activo (Prioridad o Estado). */
     private void actualizarGraficoSeleccionado() {
         if (binding == null || donutChart == null) return;
 
@@ -410,10 +673,9 @@ public class AdminReportsFragment extends Fragment {
         actualizarEstiloBotonesGrafico();
     }
 
-    /** Cambia los colores de fondo y texto de los botones de alternancia de gráfico. */
     private void actualizarEstiloBotonesGrafico() {
-        int seleccionado = Color.parseColor("#4E7D9A");
-        int normal = Color.parseColor("#E7F2F8");
+        int seleccionado = androidx.core.content.ContextCompat.getColor(requireContext(), R.color.caral_green);
+        int normal = androidx.core.content.ContextCompat.getColor(requireContext(), R.color.caral_soft_green);
 
         binding.btnReportePrioridad.setBackgroundTintList(ColorStateList.valueOf(mostrandoPrioridad ? seleccionado : normal));
         binding.btnReportePrioridad.setTextColor(mostrandoPrioridad ? Color.WHITE : seleccionado);
@@ -421,7 +683,6 @@ public class AdminReportsFragment extends Fragment {
         binding.btnReporteEstado.setTextColor(mostrandoPrioridad ? seleccionado : Color.WHITE);
     }
 
-    /** Suma los totales numéricos de una lista de elementos de gráfico. */
     private int sumarTotales(List<ChartItem> datos) {
         int total = 0;
         if (datos == null) return total;
@@ -431,15 +692,10 @@ public class AdminReportsFragment extends Fragment {
         return total;
     }
 
-    // =====================================================
-    // LEYENDA Y BARRAS SEMANALES
-    // =====================================================
-
-    /** Dibuja dinámicamente la leyenda detallada con indicador de color, nombre, total y porcentaje. */
     private void renderizarLeyenda(List<ChartItem> datos) {
         binding.layoutLeyenda.removeAllViews();
         if (datos == null || datos.isEmpty()) {
-            TextView vacio = crearTexto("Sin datos disponibles", 12, "#71869A");
+            TextView vacio = crearTexto("Sin datos disponibles", 12, R.color.textSecondary);
             binding.layoutLeyenda.addView(vacio);
             return;
         }
@@ -462,17 +718,17 @@ public class AdminReportsFragment extends Fragment {
             puntoParams.setMarginEnd(dp(7));
             fila.addView(punto, puntoParams);
 
-            TextView nombre = crearTexto(item.nombre, 11, "#25465C");
+            TextView nombre = crearTexto(item.nombre, 11, R.color.textPrimary);
             LinearLayout.LayoutParams nombreParams = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
             fila.addView(nombre, nombreParams);
 
-            TextView cantidad = crearTexto(String.valueOf(item.total), 11, "#25465C");
+            TextView cantidad = crearTexto(String.valueOf(item.total), 11, R.color.textPrimary);
             cantidad.setGravity(Gravity.END);
             LinearLayout.LayoutParams cantidadParams = new LinearLayout.LayoutParams(dp(25), ViewGroup.LayoutParams.WRAP_CONTENT);
             fila.addView(cantidad, cantidadParams);
 
             int porcentaje = totalGeneral > 0 ? Math.round(item.total * 100f / totalGeneral) : 0;
-            TextView porcentajeTexto = crearTexto(porcentaje + "%", 10, "#71869A");
+            TextView porcentajeTexto = crearTexto(porcentaje + "%", 10, R.color.textSecondary);
             porcentajeTexto.setGravity(Gravity.END);
             LinearLayout.LayoutParams porcentajeParams = new LinearLayout.LayoutParams(dp(35), ViewGroup.LayoutParams.WRAP_CONTENT);
             fila.addView(porcentajeTexto, porcentajeParams);
@@ -481,28 +737,27 @@ public class AdminReportsFragment extends Fragment {
         }
     }
 
-    /** Renderiza el gráfico de barras verticales para los incidentes resueltos por día de la semana. */
-    private void renderizarBarrasSemana(RptaEstadisticasAdministrador.Data data) {
+    private void renderizarBarrasSemana(EstadisticasAdminDto data) {
         binding.layoutBarrasSemana.removeAllViews();
-        List<RptaEstadisticasAdministrador.ResueltosPorDia> dias = data.getResueltos_por_dia();
+        List<DiaCountDto> dias = data.getResueltosPorDia();
 
         if (dias == null || dias.isEmpty()) {
-            TextView vacio = crearTexto("No hay datos para mostrar", 12, "#71869A");
+            TextView vacio = crearTexto("No hay datos para mostrar", 12, R.color.textSecondary);
             binding.layoutBarrasSemana.addView(vacio);
             return;
         }
 
         int maximo = 0;
-        for (RptaEstadisticasAdministrador.ResueltosPorDia dia : dias) {
+        for (DiaCountDto dia : dias) {
             maximo = Math.max(maximo, dia.getTotal());
         }
 
-        for (RptaEstadisticasAdministrador.ResueltosPorDia dia : dias) {
+        for (DiaCountDto dia : dias) {
             LinearLayout columna = new LinearLayout(requireContext());
             columna.setOrientation(LinearLayout.VERTICAL);
             columna.setGravity(Gravity.CENTER_HORIZONTAL);
 
-            TextView cantidad = crearTexto(String.valueOf(dia.getTotal()), 10, "#4E7D9A");
+            TextView cantidad = crearTexto(String.valueOf(dia.getTotal()), 10, R.color.caral_green);
             cantidad.setGravity(Gravity.CENTER);
             columna.addView(cantidad, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(18)));
 
@@ -512,14 +767,14 @@ public class AdminReportsFragment extends Fragment {
             int altura = maximo > 0 ? Math.max(5, Math.round(85f * dia.getTotal() / maximo)) : 5;
             View barra = new View(requireContext());
             GradientDrawable fondoBarra = new GradientDrawable();
-            fondoBarra.setColor(dia.getTotal() > 0 ? Color.parseColor("#4E7D9A") : Color.parseColor("#DCE8EF"));
+            fondoBarra.setColor(dia.getTotal() > 0 ? Color.parseColor("#197348") : Color.parseColor("#C9DED0"));
             fondoBarra.setCornerRadius(dp(9));
             barra.setBackground(fondoBarra);
 
             FrameLayout.LayoutParams barraParams = new FrameLayout.LayoutParams(dp(25), dp(altura), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
             espacioBarra.addView(barra, barraParams);
 
-            TextView nombreDia = crearTexto(dia.getDia(), 10, "#71869A");
+            TextView nombreDia = crearTexto(dia.getFecha(), 10, R.color.textSecondary);
             nombreDia.setGravity(Gravity.CENTER);
             columna.addView(nombreDia, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(18)));
 
@@ -527,15 +782,11 @@ public class AdminReportsFragment extends Fragment {
         }
     }
 
-    // =====================================================
-    // UTILIDADES Y CLASES INTERNAS DE APOYO
-    // =====================================================
-
-    private TextView crearTexto(String texto, int tamanio, String color) {
+    private TextView crearTexto(String texto, int tamanio, int colorResId) {
         TextView tv = new TextView(requireContext());
         tv.setText(texto);
         tv.setTextSize(tamanio);
-        tv.setTextColor(Color.parseColor(color));
+        tv.setTextColor(ContextCompat.getColor(requireContext(), colorResId));
         return tv;
     }
 
@@ -556,12 +807,11 @@ public class AdminReportsFragment extends Fragment {
         donutChart = null;
     }
 
-    /** Clase de apoyo para representar elementos en el Spinner de sucursales. */
     private static class SucursalFiltro {
-        Integer id;
+        String id;
         String nombre;
 
-        SucursalFiltro(Integer id, String nombre) {
+        SucursalFiltro(String id, String nombre) {
             this.id = id;
             this.nombre = nombre;
         }
@@ -573,7 +823,6 @@ public class AdminReportsFragment extends Fragment {
         }
     }
 
-    /** Clase de apoyo para representar un segmento del gráfico circular. */
     private static class ChartItem {
         String nombre;
         int total;
@@ -586,7 +835,6 @@ public class AdminReportsFragment extends Fragment {
         }
     }
 
-    /** Vista personalizada para renderizar un gráfico circular tipo dona en Canvas. */
     private static class DonutChartView extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private List<ChartItem> items = new ArrayList<>();
@@ -600,52 +848,35 @@ public class AdminReportsFragment extends Fragment {
             invalidate();
         }
 
+        private int dp(float valor) {
+            return (int) (valor * getResources().getDisplayMetrics().density + 0.5f);
+        }
+
         @Override
-        protected void onDraw(Canvas canvas) {
+        protected void onDraw(@NonNull Canvas canvas) {
             super.onDraw(canvas);
-            float densidad = getResources().getDisplayMetrics().density;
-            float grosor = 18 * densidad;
-            float centroX = getWidth() / 2f;
-            float centroY = getHeight() / 2f;
-            float radio = Math.min(getWidth(), getHeight()) / 2f - grosor;
-
-            RectF ovalo = new RectF(centroX - radio, centroY - radio, centroX + radio, centroY + radio);
-
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(grosor);
-            paint.setStrokeCap(Paint.Cap.ROUND);
+            if (items.isEmpty()) return;
 
             int total = 0;
             for (ChartItem item : items) {
                 total += item.total;
             }
+            if (total == 0) return;
 
-            if (total == 0) {
-                paint.setColor(Color.parseColor("#E5EDF2"));
-                canvas.drawArc(ovalo, 0, 360, false, paint);
-                return;
-            }
+            float width = getWidth();
+            float height = getHeight();
+            float radio = Math.min(width, height) / 2f - dp(10);
+            RectF rect = new RectF(width / 2f - radio, height / 2f - radio, width / 2f + radio, height / 2f + radio);
 
-            float anguloInicial = -90f;
+            float startAngle = -90f;
             for (ChartItem item : items) {
-                if (item.total <= 0) continue;
-                float barrido = item.total * 360f / total;
+                float sweepAngle = 360f * item.total / total;
                 paint.setColor(item.color);
-                canvas.drawArc(ovalo, anguloInicial, Math.max(0, barrido - 2), false, paint);
-                anguloInicial += barrido;
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(dp(24));
+                canvas.drawArc(rect, startAngle, sweepAngle, false, paint);
+                startAngle += sweepAngle;
             }
         }
-    }
-
-    @Override
-    public void onResume() {
-        super.onResume();
-        refrescoReportes.iniciar(); // Iniciar temporizador de 30s
-    }
-
-    @Override
-    public void onPause() {
-        refrescoReportes.detener(); // Detener temporizador al salir
-        super.onPause();
     }
 }

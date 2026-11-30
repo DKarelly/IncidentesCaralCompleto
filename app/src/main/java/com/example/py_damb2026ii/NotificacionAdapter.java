@@ -1,6 +1,6 @@
-
 package com.example.py_damb2026ii;
 
+import android.content.Context;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.view.LayoutInflater;
@@ -9,9 +9,11 @@ import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.py_damb2026ii.network.NotificacionEntry;
+import com.example.py_damb2026ii.util.FechaHelper;
 import com.google.android.material.card.MaterialCardView;
 
 import java.text.SimpleDateFormat;
@@ -20,6 +22,7 @@ import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.TimeZone;
 
 /**
  * NotificacionAdapter
@@ -72,7 +75,7 @@ public class NotificacionAdapter
             @NonNull ViewHolder holder,
             int position
     ) {
-
+        Context context = holder.itemView.getContext();
         NotificacionEntry item = lista.get(position);
 
         // Agrupar por fecha
@@ -92,7 +95,7 @@ public class NotificacionAdapter
         // Información
         String titulo = item.getTitulo();
 
-        if (item.getIdIncidente() > 0
+        if (item.getIdIncidente() != null && !item.getIdIncidente().isEmpty()
                 && item.getCodigoIncidente() != null
                 && !item.getCodigoIncidente().trim().isEmpty()) {
 
@@ -109,8 +112,9 @@ public class NotificacionAdapter
         boolean noLeida = item.getLeida() == 0;
 
         holder.card.setCardBackgroundColor(
-                Color.parseColor(
-                        noLeida ? "#EAF3F8" : "#FFFFFF"
+                ContextCompat.getColor(
+                        context,
+                        noLeida ? R.color.caral_soft_green : R.color.softCard
                 )
         );
 
@@ -143,7 +147,7 @@ public class NotificacionAdapter
             TextView icono,
             NotificacionEntry item
     ) {
-
+        Context context = icono.getContext();
         String tipo = item.getTipo() == null
                 ? ""
                 : item.getTipo().toLowerCase(Locale.ROOT);
@@ -153,14 +157,14 @@ public class NotificacionAdapter
                 : item.getMensaje().toLowerCase(Locale.ROOT);
 
         String simbolo = "+";
-        int fondo = Color.parseColor("#E1F0F7");
-        int texto = Color.parseColor("#4E91B3");
+        int fondo = ContextCompat.getColor(context, R.color.caral_soft_green);
+        int texto = ContextCompat.getColor(context, R.color.caral_green);
 
         if (tipo.contains("asignacion")) {
 
             simbolo = "↗";
-            fondo = Color.parseColor("#E1F0F7");
-            texto = Color.parseColor("#4E91B3");
+            fondo = ContextCompat.getColor(context, R.color.caral_soft_green);
+            texto = ContextCompat.getColor(context, R.color.caral_green);
 
         } else if (tipo.contains("estado")) {
 
@@ -168,21 +172,21 @@ public class NotificacionAdapter
                     || mensaje.contains("cerrado")) {
 
                 simbolo = "✓";
-                fondo = Color.parseColor("#E2F1E8");
-                texto = Color.parseColor("#579B77");
+                fondo = ContextCompat.getColor(context, R.color.softSuccess);
+                texto = ContextCompat.getColor(context, R.color.textSuccess);
 
             } else {
 
                 simbolo = "↔";
-                fondo = Color.parseColor("#E1F0F7");
-                texto = Color.parseColor("#4E91B3");
+                fondo = ContextCompat.getColor(context, R.color.caral_soft_green);
+                texto = ContextCompat.getColor(context, R.color.caral_green);
             }
 
         } else if (tipo.contains("sla")) {
 
             simbolo = "!";
-            fondo = Color.parseColor("#FBE6E2");
-            texto = Color.parseColor("#D66D60");
+            fondo = ContextCompat.getColor(context, R.color.softDanger);
+            texto = ContextCompat.getColor(context, R.color.textDanger);
 
         }
 
@@ -201,23 +205,22 @@ public class NotificacionAdapter
     // =================================================
 
     private Date convertirFecha(String fecha) {
-
         if (fecha == null || fecha.trim().isEmpty()) {
             return null;
         }
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                java.time.OffsetDateTime odt = java.time.OffsetDateTime.parse(fecha);
+                return Date.from(odt.toInstant());
+            }
+        } catch (Exception ignored) {}
 
         try {
-
-            SimpleDateFormat formato =
-                    new SimpleDateFormat(
-                            "yyyy-MM-dd HH:mm:ss",
-                            Locale.getDefault()
-                    );
-
-            formato.setLenient(false);
-
-            return formato.parse(fecha);
-
+            SimpleDateFormat formato = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US);
+            formato.setTimeZone(TimeZone.getTimeZone("UTC"));
+            String limpio = fecha.contains(".") ? fecha.substring(0, fecha.indexOf(".")) : fecha;
+            if (limpio.endsWith("Z")) limpio = limpio.substring(0, limpio.length() - 1);
+            return formato.parse(limpio);
         } catch (Exception e) {
             return null;
         }
@@ -270,50 +273,7 @@ public class NotificacionAdapter
     // =================================================
 
     private String obtenerTiempo(String fechaTexto) {
-
-        Date fecha = convertirFecha(fechaTexto);
-
-        if (fecha == null) {
-            return fechaTexto == null ? "" : fechaTexto;
-        }
-
-        long diferencia = System.currentTimeMillis()
-                - fecha.getTime();
-
-        long minutos = Math.max(
-                0,
-                diferencia / 60000
-        );
-
-        if (minutos < 1) {
-            return "Hace un momento";
-        }
-
-        if (minutos < 60) {
-            return "Hace " + minutos + " min";
-        }
-
-        long horas = minutos / 60;
-
-        if (horas < 24) {
-            return "Hace " + horas
-                    + (horas == 1 ? " hora" : " horas");
-        }
-
-        long dias = horas / 24;
-
-        if (dias == 1) {
-            return "Hace 1 día";
-        }
-
-        if (dias < 7) {
-            return "Hace " + dias + " días";
-        }
-
-        return new SimpleDateFormat(
-                "dd MMM · HH:mm",
-                new Locale("es", "PE")
-        ).format(fecha);
+        return FechaHelper.formatearFecha(fechaTexto);
     }
 
     // =================================================
@@ -329,40 +289,18 @@ public class NotificacionAdapter
         TextView txtTitle;
         TextView txtMessage;
         TextView txtTime;
-
         View dot;
 
         public ViewHolder(@NonNull View itemView) {
-
             super(itemView);
 
-            card = itemView.findViewById(
-                    R.id.card_notification
-            );
-
-            txtSection = itemView.findViewById(
-                    R.id.txt_section_date
-            );
-
-            txtIcon = itemView.findViewById(
-                    R.id.txt_notification_icon
-            );
-
-            txtTitle = itemView.findViewById(
-                    R.id.txt_notification_title
-            );
-
-            txtMessage = itemView.findViewById(
-                    R.id.txt_notification_message
-            );
-
-            txtTime = itemView.findViewById(
-                    R.id.txt_notification_time
-            );
-
-            dot = itemView.findViewById(
-                    R.id.view_unread_dot
-            );
+            card = itemView.findViewById(R.id.card_notification);
+            txtSection = itemView.findViewById(R.id.txt_section_date);
+            txtIcon = itemView.findViewById(R.id.txt_notification_icon);
+            txtTitle = itemView.findViewById(R.id.txt_notification_title);
+            txtMessage = itemView.findViewById(R.id.txt_notification_message);
+            txtTime = itemView.findViewById(R.id.txt_notification_time);
+            dot = itemView.findViewById(R.id.view_unread_dot);
         }
     }
 }

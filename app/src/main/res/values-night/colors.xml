@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="caral_green">#197348</color>
+    <color name="caral_dark_green_1">#145A38</color>
+    <color name="caral_dark_green_2">#0F472D</color>
+    <color name="caral_gold">#F4B82E</color>
+    <color name="caral_cream">#18251D</color>
+    <color name="caral_soft_green">#22352A</color>
+    <color name="caral_soft_green_border">#324D3D</color>
+    <color name="caral_text_primary">#F3EFE4</color>
+    <color name="caral_text_secondary">#C9DED0</color>
+    <color name="caral_orange">#E85D04</color>
+    <color name="caral_dark_background">#18251D</color>
+    <color name="caral_dark_card">#22352A</color>
+
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+    <color name="colorPrimary">#197348</color>
+    <color name="colorPrimaryDark">#0F472D</color>
+    <color name="colorAccent">#F4B82E</color>
+    <color name="screenBackground">#18251D</color>
+    <color name="screenBackgroundColor">#18251D</color>
+    <color name="screenBackground2">#22352A</color>
+    <color name="buttonBackground">#197348</color>
+    <color name="toolbarIconColor">#F5EEDB</color>
+    <color name="productGridBackgroundColor">#18251D</color>
+    <color name="textPrimary">#F5EEDB</color>
+    <color name="textSecondary">#C9DED0</color>
+    <color name="softBlue">#22352A</color>
+    <color name="softBlue2">#324D3D</color>
+    <color name="softCard">#22352A</color>
+    <color name="softBorder">#324D3D</color>
+    <color name="softDanger">#3D2320</color>
+    <color name="textDanger">#E88981</color>
+    <color name="softWarning">#3D3018</color>
+    <color name="textWarning">#F4B82E</color>
+    <color name="softSuccess">#1E382A</color>
+    <color name="textSuccess">#57A37D</color>
+    <color name="softInfo">#22352A</color>
+    <color name="textInfo">#57A37D</color>
+</resources>

@@ -2,9 +2,13 @@ package com.example.py_damb2026ii;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.graphics.Color;
 import android.os.Bundle;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
+import androidx.core.content.FileProvider;
 import androidx.fragment.app.Fragment;
 import androidx.navigation.Navigation;
 
@@ -14,99 +18,68 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
-import android.widget.Spinner;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 
-import com.example.py_damb2026ii.Interface.JCPyAnyApi;
+import com.bumptech.glide.Glide;
 import com.example.py_damb2026ii.databinding.FragmentAddIncidentBinding;
-import com.example.py_damb2026ii.model.RequInsertarIncidente;
-import com.example.py_damb2026ii.model.RptaInsertarIncidente;
-import com.example.py_damb2026ii.model.RptaObtenerSucursales;
-import com.example.py_damb2026ii.model.RptaObtenerActivoQR;
-import com.example.py_damb2026ii.network.SucursalEntry;
+import com.example.py_damb2026ii.repository.ActivoDto;
+import com.example.py_damb2026ii.repository.AreaEmpresaDto;
+import com.example.py_damb2026ii.repository.CategoriaEmpresaDto;
+import com.example.py_damb2026ii.repository.IncidentCallback;
+import com.example.py_damb2026ii.repository.ResultCallback;
+import com.example.py_damb2026ii.repository.SucursalDto;
+import com.example.py_damb2026ii.repository.SupabaseIncidentRepository;
 import com.example.py_damb2026ii.util.QrHelper;
 import com.example.py_damb2026ii.util.SesionHelper;
 import com.google.android.material.snackbar.Snackbar;
-import com.google.gson.Gson;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 
-import retrofit2.Call;
-import retrofit2.Callback;
-import retrofit2.Response;
-import retrofit2.Retrofit;
-import retrofit2.converter.gson.GsonConverterFactory;
-
-import java.util.Map;
-import java.util.HashMap;
-import java.util.Collections;
-
-import okhttp3.MediaType;
-import okhttp3.RequestBody;
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
-import android.graphics.Color;
-import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
-import android.view.Gravity;
-import android.widget.FrameLayout;
-import android.widget.ImageView;
-import android.widget.TextView;
-import android.widget.LinearLayout;
-
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
-import androidx.core.content.FileProvider;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
-import okhttp3.MultipartBody;
-
-import java.io.ByteArrayOutputStream;
-import java.io.File;
-import java.io.FileOutputStream;
-import java.io.InputStream;
-import java.io.IOException;
-import java.util.ArrayList;
-
 /**
  * AddIncidentFragment
- * Formulario para el registro de nuevos incidentes de TI.
- * Permite ingresar título, descripción, categoría, prioridad, vinculación de activo mediante QR,
- * adjuntar hasta 2 fotografías (cámara o galería) y registrar offline si no hay red disponible.
+ * Formulario para el registro de nuevos incidentes soportando áreas, categorías, escáner universal y capitalización de 'Otro'.
  */
 public class AddIncidentFragment extends Fragment {
 
     private FragmentAddIncidentBinding binding;
     private SharedPreferences sharedPref;
-    private List<SucursalEntry> listaSucursales;
-    private SucursalEntry sucursalSeleccionada;
-    private Integer idActivoSeleccionado = null;
-    private String codigoQrPendiente = null;
-    // ========================================
-// FOTOGRAFIAS DEL INCIDENTE
-// ========================================
+    private final List<SucursalDto> sucursalesList = new ArrayList<>();
+    private ArrayAdapter<SucursalDto> sucursalAdapter;
 
+    private final List<AreaEmpresaDto> areasList = new ArrayList<>();
+    private ArrayAdapter<AreaEmpresaDto> areaAdapter;
+
+    private final List<CategoriaEmpresaDto> categoriasList = new ArrayList<>();
+    private ArrayAdapter<CategoriaEmpresaDto> categoriaAdapter;
+
+    private String activoSeleccionadoId = null;
     private static final int MAX_FOTOS = 2;
-    private static final int MAX_TAMANO_FOTO = 5 * 1024 * 1024;
 
-    private final List<Uri> fotosSeleccionadas = new ArrayList<>();
-
+    private final ArrayList<Uri> fotosSeleccionadas = new ArrayList<>();
     private ActivityResultLauncher<String> selectorGaleria;
-
     private ActivityResultLauncher<Uri> tomarFoto;
-
     private Uri fotoTemporal;
 
-    public AddIncidentFragment() {
-        // Required empty public constructor
-    }
+    public AddIncidentFragment() {}
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        // Registro de ActivityResultLauncher para seleccionar fotos desde la Galería
         selectorGaleria = registerForActivityResult(
                 new ActivityResultContracts.GetContent(),
                 uri -> {
@@ -116,20 +89,22 @@ public class AddIncidentFragment extends Fragment {
                 }
         );
 
-        // Registro de ActivityResultLauncher para tomar fotos directamente con la Cámara
         tomarFoto = registerForActivityResult(
                 new ActivityResultContracts.TakePicture(),
                 resultado -> {
-                    if (resultado && fotoTemporal != null) {
-                        agregarFoto(fotoTemporal);
-                    } else {
-                        fotoTemporal = null;
+                    try {
+                        if (resultado && fotoTemporal != null) {
+                            agregarFoto(fotoTemporal);
+                        } else {
+                            fotoTemporal = null;
+                        }
+                    } catch (Exception e) {
+                        Log.e("FOTOS_INCIDENTE", "Error procesando foto de cámara", e);
+                        mostrarError("No se pudo procesar la fotografía.");
                     }
                 }
         );
     }
-
-
 
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, ViewGroup container,
@@ -137,30 +112,25 @@ public class AddIncidentFragment extends Fragment {
         sharedPref = requireActivity().getSharedPreferences("USAT_SP", Context.MODE_PRIVATE);
         binding = FragmentAddIncidentBinding.inflate(inflater, container, false);
 
-        // Botón para agregar fotografías
-        binding.btnAgregarFoto.setOnClickListener(
-                v -> mostrarOpcionesFoto()
-        );
+        binding.btnAgregarFoto.setOnClickListener(v -> mostrarOpcionesFoto());
 
         actualizarVistaFotos();
-
         setupSpinners();
         cargarSucursales();
+        cargarAreas();
 
-        // El solicitante no puede elegir otra sucursal
-        binding.sucursalSpinner.setEnabled(false);
-
-        // No puede registrar nuevas sucursales
         binding.btnIrRegistrarSucursal.setVisibility(View.GONE);
 
+        // El escáner de equipo/maquinaria siempre está visible y disponible
+        binding.cardEscanearEquipo.setVisibility(View.VISIBLE);
+
         binding.cardEscanearEquipo.setOnClickListener(v -> {
-            if (idActivoSeleccionado != null || codigoQrPendiente != null) {
+            if (activoSeleccionadoId != null) {
                 new MaterialAlertDialogBuilder(requireContext())
                         .setTitle("Activo seleccionado")
                         .setMessage("¿Deseas desvincular el activo actual?")
                         .setPositiveButton("Quitar", (dialog, which) -> {
-                            idActivoSeleccionado = null;
-                            codigoQrPendiente = null;
+                            activoSeleccionadoId = null;
                             binding.txtEstadoActivo.setText("Identifica el activo con QR · Toca para escanear");
                             Snackbar.make(binding.getRoot(), "Activo desvinculado", Snackbar.LENGTH_SHORT).show();
                         })
@@ -185,167 +155,312 @@ public class AddIncidentFragment extends Fragment {
             Navigation.findNavController(v).navigate(R.id.IncidentListFragment);
         }));
 
-        binding.cancelAddIncidentButton.setOnClickListener(v -> Navigation.findNavController(v).popBackStack());
+        binding.btnCancelAddIncident.setOnClickListener(v -> Navigation.findNavController(v).popBackStack());
 
         return binding.getRoot();
     }
 
+    @Override
+    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+        super.onViewCreated(view, savedInstanceState);
+        if (savedInstanceState != null) {
+            String tempStr = savedInstanceState.getString("FOTO_TEMPORAL");
+            if (tempStr != null) {
+                fotoTemporal = Uri.parse(tempStr);
+            }
+            ArrayList<Uri> restored = savedInstanceState.getParcelableArrayList("FOTOS_SELECCIONADAS");
+            if (restored != null) {
+                fotosSeleccionadas.clear();
+                fotosSeleccionadas.addAll(restored);
+                actualizarVistaFotos();
+            }
+        }
+    }
+
+    @Override
+    public void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (fotoTemporal != null) {
+            outState.putString("FOTO_TEMPORAL", fotoTemporal.toString());
+        }
+        outState.putParcelableArrayList("FOTOS_SELECCIONADAS", fotosSeleccionadas);
+    }
+
+    private <T> ArrayAdapter<T> crearAdapterSpinner(List<T> items) {
+        ArrayAdapter<T> adapter = new ArrayAdapter<T>(requireContext(), android.R.layout.simple_spinner_item, items) {
+            @NonNull
+            @Override
+            public View getView(int position, @Nullable View convertView, @NonNull ViewGroup parent) {
+                View view = super.getView(position, convertView, parent);
+                TextView tv = view.findViewById(android.R.id.text1);
+                if (tv != null) {
+                    tv.setTextColor(ContextCompat.getColor(requireContext(), R.color.textPrimary));
+                    tv.setTextSize(14f);
+                }
+                return view;
+            }
+
+            @Override
+            public View getDropDownView(int position, @Nullable View convertView, @NonNull ViewGroup parent) {
+                View view = super.getDropDownView(position, convertView, parent);
+                TextView tv = view.findViewById(android.R.id.text1);
+                if (tv != null) {
+                    tv.setTextColor(ContextCompat.getColor(requireContext(), R.color.textPrimary));
+                    tv.setBackgroundColor(ContextCompat.getColor(requireContext(), R.color.screenBackground));
+                    tv.setTextSize(14f);
+                }
+                return view;
+            }
+        };
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        return adapter;
+    }
+
+    private ArrayAdapter<String> crearAdapterStringSpinner(String[] items) {
+        List<String> list = Arrays.asList(items);
+        ArrayAdapter<String> adapter = new ArrayAdapter<String>(requireContext(), android.R.layout.simple_spinner_item, list) {
+            @NonNull
+            @Override
+            public View getView(int position, @Nullable View convertView, @NonNull ViewGroup parent) {
+                View view = super.getView(position, convertView, parent);
+                TextView tv = view.findViewById(android.R.id.text1);
+                if (tv != null) {
+                    tv.setTextColor(ContextCompat.getColor(requireContext(), R.color.textPrimary));
+                    tv.setTextSize(14f);
+                }
+                return view;
+            }
+
+            @Override
+            public View getDropDownView(int position, @Nullable View convertView, @NonNull ViewGroup parent) {
+                View view = super.getDropDownView(position, convertView, parent);
+                TextView tv = view.findViewById(android.R.id.text1);
+                if (tv != null) {
+                    tv.setTextColor(ContextCompat.getColor(requireContext(), R.color.textPrimary));
+                    tv.setBackgroundColor(ContextCompat.getColor(requireContext(), R.color.screenBackground));
+                    tv.setTextSize(14f);
+                }
+                return view;
+            }
+        };
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        return adapter;
+    }
+
     private void setupSpinners() {
-        // Categoría Spinner
-        String[] categorias = {"Red", "Hardware", "Software", "Acceso", "Impresora", "Otro"};
-        ArrayAdapter<String> catAdapter = new ArrayAdapter<>(requireContext(), android.R.layout.simple_spinner_item, categorias);
-        catAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        binding.categoriaSpinner.setAdapter(catAdapter);
+        String[] prioridades = {"🔴 Alta", "🟡 Media", "🟢 Baja"};
+        ArrayAdapter<String> prioAdapter = crearAdapterStringSpinner(prioridades);
+        binding.prioridadSpinner.setAdapter(prioAdapter);
+    }
+
+    private void cargarAreas() {
+        areaAdapter = crearAdapterSpinner(areasList);
+        binding.areaSpinner.setAdapter(areaAdapter);
+
+        SupabaseIncidentRepository.INSTANCE.listarAreasEmpresa(
+                androidx.lifecycle.LifecycleOwnerKt.getLifecycleScope(this),
+                new ResultCallback<List<AreaEmpresaDto>>() {
+                    @Override
+                    public void onSuccess(@NonNull List<AreaEmpresaDto> data) {
+                        if (!isAdded() || binding == null) return;
+                        areasList.clear();
+                        areasList.addAll(data);
+                        areaAdapter.notifyDataSetChanged();
+
+                        if (!areasList.isEmpty()) {
+                            binding.areaSpinner.setSelection(0);
+                            actualizarAreaSeleccionada(areasList.get(0));
+                        }
+                    }
+
+                    @Override
+                    public void onError(@NonNull String message, boolean authExpired) {
+                        if (!isAdded() || binding == null) return;
+                        if (authExpired) {
+                            SesionHelper.cerrarSesionPorVencimiento(requireContext());
+                            return;
+                        }
+                        Snackbar.make(binding.getRoot(), "Error cargando áreas: " + message, Snackbar.LENGTH_LONG).show();
+                    }
+                }
+        );
+
+        binding.areaSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                if (position >= 0 && position < areasList.size()) {
+                    actualizarAreaSeleccionada(areasList.get(position));
+                }
+            }
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {}
+        });
+    }
+
+    private void actualizarAreaSeleccionada(AreaEmpresaDto area) {
+        if (binding == null) return;
+        boolean esTi = area.getNombre() != null && area.getNombre().toUpperCase(Locale.ROOT).contains("TI");
+        binding.cardEscanearEquipo.setVisibility(View.VISIBLE);
+        cargarCategoriasPorArea(area.getId(), esTi);
+    }
+
+    private void cargarCategoriasPorArea(String areaId, boolean esTi) {
+        categoriaAdapter = crearAdapterSpinner(categoriasList);
+        binding.categoriaSpinner.setAdapter(categoriaAdapter);
+
+        SupabaseIncidentRepository.INSTANCE.listarCategoriasPorArea(
+                areaId,
+                androidx.lifecycle.LifecycleOwnerKt.getLifecycleScope(this),
+                new ResultCallback<List<CategoriaEmpresaDto>>() {
+                    @Override
+                    public void onSuccess(@NonNull List<CategoriaEmpresaDto> data) {
+                        if (!isAdded() || binding == null) return;
+                        categoriasList.clear();
+                        if (data.isEmpty() && esTi) {
+                            categoriasList.add(new CategoriaEmpresaDto("1", areaId, "Red", true));
+                            categoriasList.add(new CategoriaEmpresaDto("2", areaId, "Hardware", true));
+                            categoriasList.add(new CategoriaEmpresaDto("3", areaId, "Software", true));
+                            categoriasList.add(new CategoriaEmpresaDto("4", areaId, "Acceso", true));
+                            categoriasList.add(new CategoriaEmpresaDto("5", areaId, "Impresora", true));
+                        }
+                        boolean tieneOtro = false;
+                        for (CategoriaEmpresaDto c : data) {
+                            if ("Otro".equalsIgnoreCase(c.getNombre())) {
+                                tieneOtro = true;
+                                break;
+                            }
+                        }
+                        if (!tieneOtro) {
+                            categoriasList.add(new CategoriaEmpresaDto("0", areaId, "Otro", true));
+                        }
+                        if (!data.isEmpty()) {
+                            categoriasList.addAll(data);
+                        }
+                        categoriaAdapter.notifyDataSetChanged();
+                    }
+
+                    @Override
+                    public void onError(@NonNull String message, boolean authExpired) {
+                        if (!isAdded() || binding == null) return;
+                        categoriasList.clear();
+                        if (esTi) {
+                            categoriasList.add(new CategoriaEmpresaDto("1", areaId, "Red", true));
+                            categoriasList.add(new CategoriaEmpresaDto("2", areaId, "Hardware", true));
+                            categoriasList.add(new CategoriaEmpresaDto("3", areaId, "Software", true));
+                            categoriasList.add(new CategoriaEmpresaDto("4", areaId, "Acceso", true));
+                            categoriasList.add(new CategoriaEmpresaDto("5", areaId, "Impresora", true));
+                        }
+                        categoriasList.add(new CategoriaEmpresaDto("0", areaId, "Otro", true));
+                        categoriaAdapter.notifyDataSetChanged();
+                    }
+                }
+        );
 
         binding.categoriaSpinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                String selected = categorias[position];
-                if ("Otro".equals(selected)) {
-                    binding.categoriaCustomInput.setVisibility(View.VISIBLE);
-                } else {
-                    binding.categoriaCustomInput.setVisibility(View.GONE);
+                if (position >= 0 && position < categoriasList.size()) {
+                    CategoriaEmpresaDto cat = categoriasList.get(position);
+                    String nombreCat = cat.getNombre() != null ? cat.getNombre().trim() : "";
+                    if ("Otro".equalsIgnoreCase(nombreCat) || nombreCat.toLowerCase(Locale.ROOT).contains("otro")) {
+                        binding.categoriaCustomInput.setVisibility(View.VISIBLE);
+                    } else {
+                        binding.categoriaCustomInput.setVisibility(View.GONE);
+                    }
                 }
             }
-
             @Override
             public void onNothingSelected(AdapterView<?> parent) {}
         });
-
-        // Prioridad Spinner (Semáforo)
-        String[] prioridades = {"🔴 Alta", "🟡 Media", "🟢 Baja"};
-        ArrayAdapter<String> prioAdapter = new ArrayAdapter<>(requireContext(), android.R.layout.simple_spinner_item, prioridades);
-        prioAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        binding.prioridadSpinner.setAdapter(prioAdapter);
     }
-
 
     private void cargarSucursales() {
+        sucursalAdapter = crearAdapterSpinner(sucursalesList);
+        binding.sucursalSpinner.setAdapter(sucursalAdapter);
 
-        Retrofit retrofit = new Retrofit.Builder()
-                .baseUrl(getString(R.string.dominioWS))
-                .addConverterFactory(GsonConverterFactory.create())
-                .build();
+        SupabaseIncidentRepository.INSTANCE.listarSucursales(
+                androidx.lifecycle.LifecycleOwnerKt.getLifecycleScope(this),
+                new ResultCallback<List<SucursalDto>>() {
+                    @Override
+                    public void onSuccess(@NonNull List<SucursalDto> data) {
+                        if (!isAdded() || binding == null) return;
+                        sucursalesList.clear();
+                        sucursalesList.addAll(data);
+                        sucursalAdapter.notifyDataSetChanged();
 
-        JCPyAnyApi api = retrofit.create(JCPyAnyApi.class);
+                        String rol = sharedPref.getString("USER_ROLE", "").trim();
+                        String userSucursalId = sharedPref.getString("USER_SUCURSAL_ID", "");
 
-        String token = sharedPref.getString("TOKEN_JWT", "");
-
-        Call<RptaObtenerSucursales> call =
-                api.obtenerSucursales("JWT " + token);
-
-        call.enqueue(new Callback<RptaObtenerSucursales>() {
-
-            @Override
-            public void onResponse(
-                    @NonNull Call<RptaObtenerSucursales> call,
-                    @NonNull Response<RptaObtenerSucursales> response) {
-
-                if (!isAdded() || binding == null) return;
-
-                if (response.code() == 401) {
-                    com.example.py_damb2026ii.util.SesionHelper.cerrarSesionPorVencimiento(requireContext());
-                    return;
-                }
-
-                Log.d("USAT_APP", "HTTP sucursales: " + response.code());
-
-                if (!response.isSuccessful() || response.body() == null || response.body().getCode() != 1 || response.body().getData() == null || response.body().getData().isEmpty()) {
-                    usarSucursalOffline();
-                    return;
-                }
-
-                listaSucursales = response.body().getData();
-                sucursalSeleccionada = listaSucursales.get(0);
-                sharedPref.edit()
-                        .putInt("USER_ID_SUCURSAL", sucursalSeleccionada.id)
-                        .putString("USER_SUCURSAL_NOMBRE", sucursalSeleccionada.nombre)
-                        .apply();
-
-                ArrayAdapter<SucursalEntry> adapter =
-                        new ArrayAdapter<>(
-                                requireContext(),
-                                android.R.layout.simple_spinner_item,
-                                listaSucursales
-                        );
-
-                adapter.setDropDownViewResource(
-                        android.R.layout.simple_spinner_dropdown_item
-                );
-
-                binding.sucursalSpinner.setAdapter(adapter);
-
-                binding.sucursalSpinner.setOnItemSelectedListener(
-                        new AdapterView.OnItemSelectedListener() {
-
-                            @Override
-                            public void onItemSelected(
-                                    AdapterView<?> parent,
-                                    View view,
-                                    int position,
-                                    long id) {
-
-                                sucursalSeleccionada =
-                                        listaSucursales.get(position);
+                        if ("EMPLEADO".equalsIgnoreCase(rol) || "TECNICO".equalsIgnoreCase(rol) || "Técnico".equalsIgnoreCase(rol) || "Solicitante".equalsIgnoreCase(rol)) {
+                            for (int i = 0; i < sucursalesList.size(); i++) {
+                                if (sucursalesList.get(i).getId().equals(userSucursalId)) {
+                                    binding.sucursalSpinner.setSelection(i);
+                                    break;
+                                }
                             }
-
-                            @Override
-                            public void onNothingSelected(AdapterView<?> parent) {
-                                sucursalSeleccionada = null;
-                            }
+                            binding.sucursalSpinner.setEnabled(false);
+                        } else {
+                            binding.sucursalSpinner.setEnabled(true);
                         }
-                );
+                    }
 
-                Log.d("USAT_APP",
-                        "Sucursales cargadas: " + listaSucursales.size());
-
-            }
-
-            @Override
-            public void onFailure(
-                    @NonNull Call<RptaObtenerSucursales> call,
-                    @NonNull Throwable throwable) {
-
-                Log.e("USAT_APP",
-                        "Error obteniendo sucursales (offline/red)", throwable);
-                usarSucursalOffline();
-            }
-        });
-    }
-
-    private void usarSucursalOffline() {
-        if (!isAdded() || binding == null) return;
-        int idSaved = sharedPref.getInt("USER_ID_SUCURSAL", 1);
-        String nombreSaved = sharedPref.getString("USER_SUCURSAL_NOMBRE", "Sucursal asignada");
-        sucursalSeleccionada = new SucursalEntry(idSaved, nombreSaved, "", 0.0, 0.0, 1);
-        List<SucursalEntry> list = new ArrayList<>();
-        list.add(sucursalSeleccionada);
-        ArrayAdapter<SucursalEntry> adapter = new ArrayAdapter<>(
-                requireContext(),
-                android.R.layout.simple_spinner_item,
-                list
+                    @Override
+                    public void onError(@NonNull String message, boolean authExpired) {
+                        if (!isAdded() || binding == null) return;
+                        if (authExpired) {
+                            SesionHelper.cerrarSesionPorVencimiento(requireContext());
+                            return;
+                        }
+                        Snackbar.make(binding.getRoot(), message, Snackbar.LENGTH_LONG).show();
+                    }
+                }
         );
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        binding.sucursalSpinner.setAdapter(adapter);
     }
 
+    private void consultarActivoQR(String codigoQR) {
+        SupabaseIncidentRepository.INSTANCE.buscarActivoPorQr(
+                codigoQR,
+                androidx.lifecycle.LifecycleOwnerKt.getLifecycleScope(this),
+                new ResultCallback<ActivoDto>() {
+                    @Override
+                    public void onSuccess(@NonNull ActivoDto activo) {
+                        if (!isAdded() || binding == null) return;
+                        if (activo != null) {
+                            activoSeleccionadoId = activo.getId();
+                            binding.txtEstadoActivo.setText(activo.getNombre() + " (" + activo.getTipo() + ")");
+                            Snackbar.make(binding.getRoot(), "Activo vinculado correctamente", Snackbar.LENGTH_SHORT).show();
+                        } else {
+                            Snackbar.make(binding.getRoot(), "Activo no encontrado", Snackbar.LENGTH_LONG).show();
+                        }
+                    }
+
+                    @Override
+                    public void onError(@NonNull String message, boolean authExpired) {
+                        if (!isAdded() || binding == null) return;
+                        if (authExpired) {
+                            SesionHelper.cerrarSesionPorVencimiento(requireContext());
+                            return;
+                        }
+                        Snackbar.make(binding.getRoot(), message, Snackbar.LENGTH_LONG).show();
+                    }
+                }
+        );
+    }
+
+    private String capitalizarPrimeraLetra(String texto) {
+        if (texto == null || texto.trim().isEmpty()) return "";
+        String t = texto.trim();
+        if (t.length() == 1) return t.toUpperCase(Locale.ROOT);
+        return t.substring(0, 1).toUpperCase(Locale.ROOT) + t.substring(1);
+    }
 
     private void insertarIncidente(Runnable transaccionOK) {
-        Retrofit retrofit = new Retrofit.Builder()
-                .baseUrl(getString(R.string.dominioWS))
-                .addConverterFactory(GsonConverterFactory.create())
-                .build();
-        JCPyAnyApi jcPyAnyApi = retrofit.create(JCPyAnyApi.class);
-        String token = sharedPref.getString("TOKEN_JWT", "");
-
-
         String titulo = binding.tituloEditText.getText() != null
                 ? binding.tituloEditText.getText().toString().trim() : "";
 
         String descripcion = binding.descripcionEditText.getText() != null
                 ? binding.descripcionEditText.getText().toString().trim() : "";
 
-// Validar campos obligatorios
         if (titulo.isEmpty() || descripcion.isEmpty()) {
             Snackbar.make(binding.getRoot(),
                     "Complete el título y la descripción",
@@ -353,521 +468,251 @@ public class AddIncidentFragment extends Fragment {
             return;
         }
 
-// Validar sucursal
+        AreaEmpresaDto areaSeleccionada = (AreaEmpresaDto) binding.areaSpinner.getSelectedItem();
+        if (areaSeleccionada == null) {
+            Snackbar.make(binding.getRoot(), "Debe seleccionar un área", Snackbar.LENGTH_LONG).show();
+            return;
+        }
+        String areaId = areaSeleccionada.getId();
+
+        SucursalDto sucursalSeleccionada = (SucursalDto) binding.sucursalSpinner.getSelectedItem();
         if (sucursalSeleccionada == null) {
-            usarSucursalOffline();
+            Snackbar.make(binding.getRoot(), "Debe seleccionar una sucursal", Snackbar.LENGTH_LONG).show();
+            return;
         }
+        String empresaId = sucursalSeleccionada.getEmpresaId();
+        String sucursalId = sucursalSeleccionada.getId();
 
-// Obtener categoría
-        String categoria = binding.categoriaSpinner
-                .getSelectedItem().toString();
-
-// La BD solo admite Red, Hardware, Software,
-// Acceso, Impresora y Otro.
-        if ("Otro".equals(categoria)) {
-            String especificacion = binding.categoriaCustomEdit
-                    .getText() != null
-                    ? binding.categoriaCustomEdit.getText()
-                    .toString().trim() : "";
-
-            if (!especificacion.isEmpty()) {
-                descripcion += "\nTipo de problema: " + especificacion;
+        CategoriaEmpresaDto catSeleccionada = (CategoriaEmpresaDto) binding.categoriaSpinner.getSelectedItem();
+        if (catSeleccionada == null) {
+            Snackbar.make(binding.getRoot(), "Debe seleccionar una categoría", Snackbar.LENGTH_LONG).show();
+            return;
+        }
+        String categoria = catSeleccionada.getNombre();
+        String categoriaDetalle = null;
+        if ("Otro".equalsIgnoreCase(categoria) || categoria.toLowerCase(Locale.ROOT).contains("otro")) {
+            String rawDetalle = binding.categoriaCustomEdit.getText() != null
+                    ? binding.categoriaCustomEdit.getText().toString().trim() : "";
+            if (rawDetalle.isEmpty()) {
+                Snackbar.make(binding.getRoot(), "Debe especificar el detalle para la categoría 'Otro'", Snackbar.LENGTH_LONG).show();
+                return;
             }
+            categoriaDetalle = capitalizarPrimeraLetra(rawDetalle);
         }
 
-// Obtener prioridad sin emojis
-        String prioridadRaw = binding.prioridadSpinner
-                .getSelectedItem().toString();
-
+        String prioridadRaw = binding.prioridadSpinner.getSelectedItem().toString();
         String prioridad = "Media";
-
         if (prioridadRaw.contains("Alta")) {
             prioridad = "Alta";
         } else if (prioridadRaw.contains("Baja")) {
             prioridad = "Baja";
         }
 
-// Preparar campos form-data
-        Map<String, RequestBody> campos = new HashMap<>();
+        String finalActivoId = activoSeleccionadoId;
 
-        MediaType tipoTexto = MediaType.parse("text/plain");
-
-        campos.put("titulo",
-                RequestBody.create(tipoTexto, titulo));
-
-        campos.put("descripcion",
-                RequestBody.create(tipoTexto, descripcion));
-
-        campos.put("categoria",
-                RequestBody.create(tipoTexto, categoria));
-
-        campos.put("prioridad",
-                RequestBody.create(tipoTexto, prioridad));
-
-        if (idActivoSeleccionado != null) {
-            campos.put("id_activo",
-                    RequestBody.create(tipoTexto, String.valueOf(idActivoSeleccionado)));
-        }
-
-
-
-// Preparar fotografías para enviar
-        List<MultipartBody.Part> partesFotos;
-
-        try {
-
-            partesFotos = crearPartesFotos();
-
-        } catch (IOException e) {
-
-            Snackbar.make(
-                    binding.getRoot(),
-                    e.getMessage(),
-                    Snackbar.LENGTH_LONG
-            ).show();
-
-            return;
-        }
-
-// Evitar envíos duplicados
         binding.addIncidentButton.setEnabled(false);
         binding.addIncidentButton.setText("Enviando...");
 
-        String idUsuario = sharedPref.getString("USER_NAME", "user_cache");
-
-        com.example.py_damb2026ii.repository.IncidentRepository.getInstance().registrarIncidente(
-                requireContext(),
-                token,
-                idUsuario,
+        SupabaseIncidentRepository.INSTANCE.registrarIncidente(
+                empresaId,
+                sucursalId,
+                areaId,
                 titulo,
                 descripcion,
                 categoria,
+                categoriaDetalle,
                 prioridad,
-                sucursalSeleccionada != null ? sucursalSeleccionada.id : 1,
-                idActivoSeleccionado,
-                codigoQrPendiente,
-                fotosSeleccionadas,
-                new com.example.py_damb2026ii.repository.IncidentRepository.RepositoryCallback<RptaInsertarIncidente>() {
+                finalActivoId,
+                new IncidentCallback() {
                     @Override
-                    public void onDataLoaded(RptaInsertarIncidente data, boolean isFromCache, String errorMessage) {
+                    public void onSuccess(@NonNull String incidenteId) {
                         if (!isAdded() || binding == null) return;
-                        binding.addIncidentButton.setEnabled(true);
-                        binding.addIncidentButton.setText("Enviar incidente");
 
-                        if (isFromCache) {
-                            Snackbar.make(binding.getRoot(),
-                                    errorMessage != null ? errorMessage : "Sin conexión: se enviará automáticamente al recuperar internet",
-                                    Snackbar.LENGTH_LONG).show();
-                            if (transaccionOK != null) {
-                                transaccionOK.run();
-                            }
-                        } else if (data != null && data.getCode() == 1) {
-                            if (transaccionOK != null) {
-                                transaccionOK.run();
-                            }
+                        if (!fotosSeleccionadas.isEmpty()) {
+                            binding.addIncidentButton.setText("Subiendo fotos...");
+                            SupabaseIncidentRepository.INSTANCE.subirFotos(
+                                    requireContext(),
+                                    incidenteId,
+                                    fotosSeleccionadas,
+                                    new IncidentCallback() {
+                                        @Override
+                                        public void onSuccess(@NonNull String id) {
+                                            if (!isAdded() || binding == null) return;
+                                            binding.addIncidentButton.setEnabled(true);
+                                            binding.addIncidentButton.setText("Enviar incidente");
+                                            if (transaccionOK != null) transaccionOK.run();
+                                        }
+
+                                        @Override
+                                        public void onError(@NonNull String message) {
+                                            if (!isAdded() || binding == null) return;
+                                            binding.addIncidentButton.setEnabled(true);
+                                            binding.addIncidentButton.setText("Enviar incidente");
+                                            Snackbar.make(binding.getRoot(), "Incidente creado, pero error al subir fotos: " + message, Snackbar.LENGTH_LONG).show();
+                                            if (transaccionOK != null) transaccionOK.run();
+                                        }
+                                    },
+                                    androidx.lifecycle.LifecycleOwnerKt.getLifecycleScope(AddIncidentFragment.this)
+                            );
                         } else {
-                            Snackbar.make(binding.getRoot(),
-                                    errorMessage != null ? errorMessage : "Error al registrar incidente",
-                                    Snackbar.LENGTH_LONG).show();
+                            binding.addIncidentButton.setEnabled(true);
+                            binding.addIncidentButton.setText("Enviar incidente");
+                            if (transaccionOK != null) transaccionOK.run();
                         }
                     }
 
                     @Override
-                    public void onHttpError(int code) {
+                    public void onError(@NonNull String message) {
                         if (!isAdded() || binding == null) return;
                         binding.addIncidentButton.setEnabled(true);
                         binding.addIncidentButton.setText("Enviar incidente");
-                        if (code == 401) {
-                            com.example.py_damb2026ii.util.SesionHelper.cerrarSesionPorVencimiento(requireContext());
-                        } else {
-                            Snackbar.make(binding.getRoot(), "Error HTTP: " + code, Snackbar.LENGTH_LONG).show();
-                        }
+                        Snackbar.make(binding.getRoot(), message, Snackbar.LENGTH_LONG).show();
                     }
-                }
+                },
+                androidx.lifecycle.LifecycleOwnerKt.getLifecycleScope(this)
         );
     }
 
     private void mostrarOpcionesFoto() {
-
         if (fotosSeleccionadas.size() >= MAX_FOTOS) {
-
-            Snackbar.make(
-                    binding.getRoot(),
-                    "Solo puedes adjuntar 2 fotografías.",
-                    Snackbar.LENGTH_SHORT
-            ).show();
-
+            Snackbar.make(binding.getRoot(), "Solo puedes adjuntar 2 fotografías.", Snackbar.LENGTH_SHORT).show();
             return;
         }
-
-        String[] opciones = {
-                "Tomar fotografía",
-                "Elegir de galería"
-        };
-
         new MaterialAlertDialogBuilder(requireContext())
                 .setTitle("Agregar fotografía")
-                .setItems(opciones, (dialog, posicion) -> {
-
-                    if (posicion == 0) {
+                .setItems(new CharSequence[]{"Cámara", "Galería"}, (dialog, which) -> {
+                    if (which == 0) {
                         abrirCamara();
                     } else {
-                        abrirGaleria();
+                        selectorGaleria.launch("image/*");
                     }
-
                 })
                 .show();
     }
 
     private void abrirCamara() {
-
         try {
-
-            File directorio = new File(
-                    requireContext().getCacheDir(),
-                    "incident_photos"
-            );
-
-            if (!directorio.exists() && !directorio.mkdirs()) {
-                throw new IOException("No se pudo crear el directorio");
+            File photoDir = new File(requireContext().getCacheDir(), "incident_photos");
+            if (!photoDir.exists()) {
+                photoDir.mkdirs();
             }
-
-            File archivo = new File(
-                    directorio,
-                    "foto_" + System.currentTimeMillis() + ".jpg"
-            );
-
-            fotoTemporal = FileProvider.getUriForFile(
-                    requireContext(),
-                    requireContext().getPackageName() + ".fileprovider",
-                    archivo
-            );
-
+            File fotoFile = File.createTempFile("incidente_" + System.currentTimeMillis(), ".jpg", photoDir);
+            fotoTemporal = FileProvider.getUriForFile(requireContext(), requireContext().getPackageName() + ".fileprovider", fotoFile);
             tomarFoto.launch(fotoTemporal);
-
         } catch (Exception e) {
-
-            Log.e("FOTOS_INCIDENTE", "Error al abrir cámara", e);
-
-            Snackbar.make(
-                    binding.getRoot(),
-                    "No se pudo abrir la cámara.",
-                    Snackbar.LENGTH_LONG
-            ).show();
+            Log.e("FOTOS_INCIDENTE", "No se pudo iniciar la cámara", e);
+            mostrarError("No se pudo iniciar la cámara");
         }
-    }
-
-    private void abrirGaleria() {
-
-        selectorGaleria.launch("image/*");
     }
 
     private void agregarFoto(Uri uri) {
+        if (fotosSeleccionadas.size() >= MAX_FOTOS) return;
+        new Thread(() -> {
+            try {
+                Uri compressed = comprimirYGuardarImagen(requireContext(), uri);
+                if (isAdded() && getActivity() != null) {
+                    requireActivity().runOnUiThread(() -> {
+                        if (binding == null) return;
+                        fotosSeleccionadas.add(compressed);
+                        actualizarVistaFotos();
+                    });
+                }
+            } catch (Exception e) {
+                Log.e("FOTOS_INCIDENTE", "Error procesando foto", e);
+                if (isAdded() && getActivity() != null) {
+                    requireActivity().runOnUiThread(() -> {
+                        mostrarError("Error al procesar la fotografía.");
+                    });
+                }
+            }
+        }).start();
+    }
 
-        if (binding == null) return;
+    private Uri comprimirYGuardarImagen(Context context, Uri sourceUri) {
+        try {
+            android.graphics.BitmapFactory.Options options = new android.graphics.BitmapFactory.Options();
+            options.inJustDecodeBounds = true;
+            android.graphics.BitmapFactory.decodeStream(context.getContentResolver().openInputStream(sourceUri), null, options);
+            int width = options.outWidth;
+            int height = options.outHeight;
 
-        if (fotosSeleccionadas.size() >= MAX_FOTOS) {
+            int maxDimension = 1600;
+            int sampleSize = 1;
+            if (width > maxDimension || height > maxDimension) {
+                int halfWidth = width / 2;
+                int halfHeight = height / 2;
+                while ((halfWidth / sampleSize) >= maxDimension && (halfHeight / sampleSize) >= maxDimension) {
+                    sampleSize *= 2;
+                }
+            }
 
-            Snackbar.make(
-                    binding.getRoot(),
-                    "Ya alcanzaste el límite de fotografías.",
-                    Snackbar.LENGTH_SHORT
-            ).show();
+            options.inJustDecodeBounds = false;
+            options.inSampleSize = sampleSize;
+            android.graphics.Bitmap bitmap = android.graphics.BitmapFactory.decodeStream(context.getContentResolver().openInputStream(sourceUri), null, options);
+            if (bitmap == null) return sourceUri;
 
-            return;
+            if (bitmap.getWidth() > maxDimension || bitmap.getHeight() > maxDimension) {
+                float scale = Math.min((float) maxDimension / bitmap.getWidth(), (float) maxDimension / bitmap.getHeight());
+                int newW = Math.round(bitmap.getWidth() * scale);
+                int newH = Math.round(bitmap.getHeight() * scale);
+                bitmap = android.graphics.Bitmap.createScaledBitmap(bitmap, newW, newH, true);
+            }
+
+            File photoDir = new File(context.getCacheDir(), "incident_photos");
+            if (!photoDir.exists()) {
+                photoDir.mkdirs();
+            }
+            File compressedFile = new File(photoDir, "compressed_" + System.currentTimeMillis() + ".jpg");
+            FileOutputStream fos = new FileOutputStream(compressedFile);
+            bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, fos);
+            fos.flush();
+            fos.close();
+            bitmap.recycle();
+
+            return FileProvider.getUriForFile(context, context.getPackageName() + ".fileprovider", compressedFile);
+        } catch (Exception e) {
+            Log.e("FOTOS_INCIDENTE", "Error compressing image", e);
+            return sourceUri;
         }
-
-        fotosSeleccionadas.add(uri);
-
-        actualizarVistaFotos();
-
-        Snackbar.make(
-                binding.getRoot(),
-                "Fotografía agregada.",
-                Snackbar.LENGTH_SHORT
-        ).show();
     }
 
     private void actualizarVistaFotos() {
-
         if (binding == null) return;
-
-        LinearLayout contenedor = binding.fotosPreviewContainer;
-
-        contenedor.removeAllViews();
-
-        binding.fotosContador.setText(
-                fotosSeleccionadas.size() + " / " + MAX_FOTOS
-        );
-
-        // Mostrar las fotografías seleccionadas
-        for (int i = 0; i < fotosSeleccionadas.size(); i++) {
-
-            Uri uri = fotosSeleccionadas.get(i);
-
-            FrameLayout tarjeta = new FrameLayout(requireContext());
-
-            LinearLayout.LayoutParams parametros =
-                    new LinearLayout.LayoutParams(
-                            dp(76),
-                            dp(80)
-                    );
-
-            parametros.setMarginEnd(dp(8));
-
-            tarjeta.setLayoutParams(parametros);
-
-            ImageView imagen = new ImageView(requireContext());
-
-            imagen.setScaleType(ImageView.ScaleType.CENTER_CROP);
-
-            GradientDrawable fondo = new GradientDrawable();
-            fondo.setColor(Color.rgb(225, 239, 246));
-            fondo.setCornerRadius(dp(14));
-
-            imagen.setBackground(fondo);
-            imagen.setClipToOutline(true);
-            imagen.setImageURI(uri);
-
-            tarjeta.addView(
-                    imagen,
-                    new FrameLayout.LayoutParams(
-                            -1,
-                            -1
-                    )
-            );
-
-            // Botón X para eliminar
-            TextView eliminar = new TextView(requireContext());
-
-            eliminar.setText("×");
-            eliminar.setTextColor(Color.WHITE);
-            eliminar.setTextSize(17);
-            eliminar.setGravity(Gravity.CENTER);
-
-            GradientDrawable fondoEliminar = new GradientDrawable();
-            fondoEliminar.setShape(GradientDrawable.OVAL);
-            fondoEliminar.setColor(Color.rgb(48, 76, 91));
-
-            eliminar.setBackground(fondoEliminar);
-
-            FrameLayout.LayoutParams parametrosEliminar =
-                    new FrameLayout.LayoutParams(
-                            dp(22),
-                            dp(22),
-                            Gravity.TOP | Gravity.END
-                    );
-
-            parametrosEliminar.setMargins(
-                    0,
-                    dp(3),
-                    dp(3),
-                    0
-            );
-
-            tarjeta.addView(eliminar, parametrosEliminar);
-
-            eliminar.setOnClickListener(v -> {
-
-                fotosSeleccionadas.remove(uri);
-
-                actualizarVistaFotos();
-            });
-
-            contenedor.addView(tarjeta);
+        if (binding.fotosContador != null) {
+            binding.fotosContador.setText(fotosSeleccionadas.size() + " / " + MAX_FOTOS);
         }
-
-        // Actualizar el recuadro para agregar fotografía
-        boolean disponible =
-                fotosSeleccionadas.size() < MAX_FOTOS;
-
-        binding.btnAgregarFoto.setEnabled(disponible);
-
-        binding.btnAgregarFoto.setAlpha(
-                disponible ? 1f : 0.55f
-        );
-
-        binding.txtAgregarFoto.setText(
-                disponible ? "Añadir" : "Límite"
-        );
-
-        binding.iconoAgregarFoto.setVisibility(
-                View.VISIBLE
-        );
-
-        // El recuadro siempre queda visible
-        contenedor.addView(binding.btnAgregarFoto);
-    }
-
-    private int dp(int valor) {
-
-        return (int) (
-                valor * getResources()
-                        .getDisplayMetrics().density
-        );
-    }
-
-
-
-    private byte[] comprimirFoto(Uri uri) throws IOException {
-
-        BitmapFactory.Options opciones =
-                new BitmapFactory.Options();
-
-        opciones.inJustDecodeBounds = true;
-
-        try (InputStream entrada =
-                     requireContext().getContentResolver()
-                             .openInputStream(uri)) {
-
-            BitmapFactory.decodeStream(
-                    entrada, null, opciones
-            );
-        }
-
-        if (opciones.outWidth <= 0 || opciones.outHeight <= 0) {
-            throw new IOException("La imagen no es válida.");
-        }
-
-        // Limitar resolución a 1600 píxeles
-        int muestra = 1;
-
-        while (
-                opciones.outWidth / muestra > 1600 ||
-                        opciones.outHeight / muestra > 1600
-        ) {
-            muestra *= 2;
-        }
-
-        opciones.inJustDecodeBounds = false;
-        opciones.inSampleSize = muestra;
-
-        Bitmap bitmap;
-
-        try (InputStream entrada =
-                     requireContext().getContentResolver()
-                             .openInputStream(uri)) {
-
-            bitmap = BitmapFactory.decodeStream(
-                    entrada, null, opciones
-            );
-        }
-
-        if (bitmap == null) {
-            throw new IOException("No se pudo procesar la fotografía.");
-        }
-
-        ByteArrayOutputStream salida =
-                new ByteArrayOutputStream();
-
-        int[] calidades = {85, 75, 65};
-
-        for (int calidad : calidades) {
-
-            salida.reset();
-
-            bitmap.compress(
-                    Bitmap.CompressFormat.JPEG,
-                    calidad,
-                    salida
-            );
-
-            if (salida.size() <= MAX_TAMANO_FOTO) {
-                break;
+        if (binding.fotosPreviewContainer != null) {
+            View btnAgregar = binding.fotosPreviewContainer.findViewById(R.id.btn_agregar_foto);
+            binding.fotosPreviewContainer.removeAllViews();
+            for (Uri uri : fotosSeleccionadas) {
+                ImageView img = new ImageView(requireContext());
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(76), dp(80));
+                lp.rightMargin = dp(8);
+                img.setLayoutParams(lp);
+                img.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                img.setBackgroundColor(Color.parseColor("#EAF3EC"));
+                Glide.with(this).load(uri).centerCrop().override(240, 240).into(img);
+                binding.fotosPreviewContainer.addView(img);
+            }
+            if (fotosSeleccionadas.size() < MAX_FOTOS && btnAgregar != null) {
+                binding.fotosPreviewContainer.addView(btnAgregar);
             }
         }
+    }
 
-        bitmap.recycle();
+    private int dp(int val) {
+        return (int) (val * getResources().getDisplayMetrics().density);
+    }
 
-        if (salida.size() > MAX_TAMANO_FOTO) {
-            throw new IOException(
-                    "La fotografía supera el límite de 5 MB."
-            );
+    private void mostrarError(String mensaje) {
+        if (binding != null) {
+            Snackbar.make(binding.getRoot(), mensaje, Snackbar.LENGTH_LONG).show();
         }
-
-        return salida.toByteArray();
     }
 
-
-    private List<MultipartBody.Part> crearPartesFotos()
-            throws IOException {
-
-        List<MultipartBody.Part> partes =
-                new ArrayList<>();
-
-        for (int i = 0; i < fotosSeleccionadas.size(); i++) {
-
-            Uri uri = fotosSeleccionadas.get(i);
-
-            byte[] imagen = comprimirFoto(uri);
-
-            RequestBody cuerpo = RequestBody.create(
-                    MediaType.parse("image/jpeg"),
-                    imagen
-            );
-
-            MultipartBody.Part parte =
-                    MultipartBody.Part.createFormData(
-                            "fotos",
-                            "incidente_" + (i + 1) + ".jpg",
-                            cuerpo
-                    );
-
-            partes.add(parte);
-        }
-
-        return partes;
+    @Override
+    public void onDestroyView() {
+        super.onDestroyView();
+        binding = null;
     }
-
-    private void consultarActivoQR(String codigoQR) {
-        JCPyAnyApi api = new Retrofit.Builder()
-                .baseUrl(getString(R.string.dominioWS))
-                .addConverterFactory(GsonConverterFactory.create())
-                .build()
-                .create(JCPyAnyApi.class);
-
-        String token = sharedPref.getString("TOKEN_JWT", "");
-        api.obtenerActivoQR("JWT " + token, codigoQR).enqueue(new Callback<RptaObtenerActivoQR>() {
-            @Override
-            public void onResponse(@NonNull Call<RptaObtenerActivoQR> call, @NonNull Response<RptaObtenerActivoQR> response) {
-                if (!isAdded() || binding == null) return;
-                if (response.code() == 401) {
-                    SesionHelper.cerrarSesionPorVencimiento(requireContext());
-                    return;
-                }
-
-                if (!response.isSuccessful() || response.body() == null) {
-                    String errorMsg = "Activo no encontrado";
-                    try {
-                        if (response.errorBody() != null) {
-                            RptaObtenerActivoQR errBody = new Gson().fromJson(response.errorBody().charStream(), RptaObtenerActivoQR.class);
-                            if (errBody != null && errBody.getMsge() != null) {
-                                errorMsg = errBody.getMsge();
-                            }
-                        }
-                    } catch (Exception ignored) {}
-                    Snackbar.make(binding.getRoot(), errorMsg, Snackbar.LENGTH_LONG).show();
-                    return;
-                }
-
-                RptaObtenerActivoQR rpta = response.body();
-                if (rpta.getCode() == 1 && rpta.getData() != null) {
-                    idActivoSeleccionado = rpta.getData().id;
-                    binding.txtEstadoActivo.setText(rpta.getData().nombre + " (" + rpta.getData().tipo + ")");
-                    Snackbar.make(binding.getRoot(), "Activo vinculado correctamente", Snackbar.LENGTH_SHORT).show();
-                } else {
-                    Snackbar.make(binding.getRoot(), rpta.getMsge() != null ? rpta.getMsge() : "Activo no encontrado", Snackbar.LENGTH_LONG).show();
-                }
-            }
-
-            @Override
-            public void onFailure(@NonNull Call<RptaObtenerActivoQR> call, @NonNull Throwable t) {
-                if (!isAdded() || binding == null) return;
-                codigoQrPendiente = codigoQR;
-                idActivoSeleccionado = null;
-                binding.txtEstadoActivo.setText("Activo: " + codigoQR + " (se validará al sincronizar)");
-            }
-        });
-    }
-
 }

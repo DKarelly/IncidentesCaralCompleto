@@ -1,16 +1,15 @@
 <resources>
-    <string name="app_name">IncidentApp</string>
+    <string name="app_name">IncidentCaral</string>
     <string name="action_settings">Configuración</string>
 
     <string name="usat_hint_username">Username</string>
     <string name="usat_hint_password">Password</string>
-    <string name="usat_app_name">IncidentApp</string>
+    <string name="usat_app_name">IncidentCaral</string>
     <string name="usat_button_next">Siguiente</string>
     <string name="usat_button_cancel">Cancelar</string>
 
     <string name="usat_filter_title">Filtro</string>
     <string name="usat_search_title">Buscar</string>
 
-    <string name="dominioWS">https://usatapp.pythonanywhere.com/</string>
     <string name="google_maps_key">AIzaSyCl9B7aX8NOZ1kKs5nYeLyIXHNSVaZ0ltE</string>
 </resources>

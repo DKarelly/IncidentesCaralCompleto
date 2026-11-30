@@ -7,6 +7,7 @@
     android:layout_height="match_parent"
     android:background="@color/screenBackgroundColor"
     android:orientation="vertical">
+
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
@@ -27,10 +28,13 @@
         android:gravity="center"
         android:paddingVertical="8dp"
         android:visibility="gone" />
+
+    <!-- BARRA DE NAVEGACIÓN FLOTANTE ESTILO CÁPSULA (CARAL) -->
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1">
+
         <androidx.fragment.app.FragmentContainerView
             android:id="@+id/nav_host_fragment_content_main"
             android:name="androidx.navigation.fragment.NavHostFragment"
@@ -38,6 +42,7 @@
             android:layout_height="match_parent"
             app:defaultNavHost="true"
             app:navGraph="@navigation/nav_graph" />
+
         <com.google.android.material.floatingactionbutton.FloatingActionButton
             android:id="@+id/fab"
             android:layout_width="wrap_content"
@@ -45,142 +50,168 @@
             android:layout_gravity="end|bottom"
             android:layout_margin="20dp"
             android:visibility="gone"
-            app:backgroundTint="@color/colorPrimary"
+            app:backgroundTint="@color/caral_green"
             app:srcCompat="@drawable/ic_plus_simple"
             app:tint="@android:color/white" />
+
     </FrameLayout>
-    <LinearLayout
-        android:id="@+id/bottom_bar"
+
+    <com.google.android.material.card.MaterialCardView
         android:layout_width="match_parent"
         android:layout_height="70dp"
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:background="@color/white"
-        android:paddingHorizontal="10dp">
-        <LinearLayout
-            android:id="@+id/nav_incidents"
-            android:layout_width="0dp"
-            android:layout_weight="1"
-            android:layout_height="match_parent"
-            android:orientation="vertical"
-            android:gravity="center"
-            android:clickable="true"
-            android:focusable="true">
-            <ImageView
-                android:layout_width="25dp"
-                android:layout_height="25dp"
-                android:src="@drawable/ic_ticket" />
-            <TextView
-                android:id="@+id/nav_incidents_label"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Incidentes"
-                android:textSize="11sp"
-                android:textStyle="bold"
-                android:textColor="@color/textPrimary"
-                android:layout_marginTop="5dp"/>
-        </LinearLayout>
-        <LinearLayout
-            android:id="@+id/nav_map"
-            android:layout_width="0dp"
-            android:layout_weight="1"
-            android:layout_height="match_parent"
-            android:orientation="vertical"
-            android:gravity="center"
-            android:clickable="true"
-            android:focusable="true">
-            <ImageView
-                android:layout_width="25dp"
-                android:layout_height="25dp"
-                android:src="@drawable/ic_map_simple" />
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Mapa"
-                android:textSize="11sp"
-                android:textColor="@color/textSecondary"
-                android:layout_marginTop="5dp"/>
-        </LinearLayout>
-
-        <!-- GESTIÓN -->
-        <LinearLayout
-            android:id="@+id/nav_management"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:orientation="vertical"
-            android:gravity="center"
-            android:clickable="true"
-            android:focusable="true"
-            android:visibility="gone">
-
-            <ImageView
-                android:layout_width="25dp"
-                android:layout_height="25dp"
-                android:src="@drawable/ic_management_simple"
-                android:contentDescription="Gestión" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="5dp"
-                android:text="Gestión"
-                android:textSize="11sp"
-                android:textColor="@color/textSecondary" />
-
-        </LinearLayout>
-
-
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginBottom="12dp"
+        android:layout_marginTop="4dp"
+        app:cardCornerRadius="35dp"
+        app:cardElevation="10dp"
+        app:cardBackgroundColor="@color/screenBackground"
+        app:strokeColor="@color/softBorder"
+        app:strokeWidth="1dp">
 
         <LinearLayout
-            android:id="@+id/nav_reports"
-            android:layout_width="0dp"
-            android:layout_weight="1"
+            android:id="@+id/bottom_bar"
+            android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:orientation="vertical"
-            android:gravity="center"
-            android:clickable="true"
-            android:focusable="true"
-            android:visibility="gone">
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingHorizontal="4dp">
 
-            <ImageView
-                android:layout_width="25dp"
-                android:layout_height="25dp"
-                android:src="@drawable/ic_chart_simple"
-                android:contentDescription="Reportes" />
+            <LinearLayout
+                android:id="@+id/nav_incidents"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:gravity="center"
+                android:clickable="true"
+                android:focusable="true">
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Reportes"
-                android:textSize="11sp"
-                android:textColor="@color/textSecondary"
-                android:layout_marginTop="5dp" />
+                <ImageView
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:src="@drawable/ic_ticket"
+                    android:contentDescription="Incidentes" />
+
+                <TextView
+                    android:id="@+id/nav_incidents_label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Incidentes"
+                    android:textSize="11sp"
+                    android:textStyle="bold"
+                    android:textColor="@color/textPrimary"
+                    android:layout_marginTop="3dp"/>
+
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/nav_map"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:gravity="center"
+                android:clickable="true"
+                android:focusable="true">
+
+                <ImageView
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:src="@drawable/ic_map_simple"
+                    android:contentDescription="Mapa" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Mapa"
+                    android:textSize="11sp"
+                    android:textColor="@color/textSecondary"
+                    android:layout_marginTop="3dp"/>
+
+            </LinearLayout>
+
+            <!-- GESTIÓN -->
+            <LinearLayout
+                android:id="@+id/nav_management"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="center"
+                android:clickable="true"
+                android:focusable="true"
+                android:visibility="gone">
+
+                <ImageView
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:src="@drawable/ic_management_simple"
+                    android:contentDescription="Gestión" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3dp"
+                    android:text="Gestión"
+                    android:textSize="11sp"
+                    android:textColor="@color/textSecondary" />
+
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/nav_reports"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:gravity="center"
+                android:clickable="true"
+                android:focusable="true">
+
+                <ImageView
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:src="@drawable/ic_chart_simple"
+                    android:contentDescription="Reportes" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Reportes"
+                    android:textSize="11sp"
+                    android:textColor="@color/textSecondary"
+                    android:layout_marginTop="3dp" />
+
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:gravity="center"
+                android:clickable="true"
+                android:focusable="true"
+                android:id="@+id/nav_profile">
+
+                <ImageView
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:src="@drawable/ic_person_simple"
+                    android:contentDescription="Perfil" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Perfil"
+                    android:textSize="11sp"
+                    android:textColor="@color/textSecondary"
+                    android:layout_marginTop="3dp"/>
+
+            </LinearLayout>
 
         </LinearLayout>
 
+    </com.google.android.material.card.MaterialCardView>
 
-
-        <LinearLayout
-            android:id="@+id/nav_profile"
-            android:layout_width="0dp"
-            android:layout_weight="1"
-            android:layout_height="match_parent"
-            android:orientation="vertical"
-            android:gravity="center"
-            android:clickable="true"
-            android:focusable="true">
-            <ImageView
-                android:layout_width="25dp"
-                android:layout_height="25dp"
-                android:src="@drawable/ic_person_simple" />
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Perfil"
-                android:textSize="11sp"
-                android:textColor="@color/textSecondary"
-                android:layout_marginTop="5dp"/>
-        </LinearLayout>
-    </LinearLayout>
 </LinearLayout>

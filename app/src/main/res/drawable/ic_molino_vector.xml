@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- 1. Engranaje de 8 dientes simétricos con esquinas redondeadas + anillo principal -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:rotation="0">
+        <!-- Diente superior (0°) -->
+        <path
+            android:fillColor="#F5F6F5"
+            android:pathData="M48,14 L60,14 A3.5,3.5 0 0,1 63.5,17.5 L63.5,24 L44.5,24 L44.5,17.5 A3.5,3.5 0 0,1 48,14 Z" />
+    </group>
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:rotation="45">
+        <path
+            android:fillColor="#F5F6F5"
+            android:pathData="M48,14 L60,14 A3.5,3.5 0 0,1 63.5,17.5 L63.5,24 L44.5,24 L44.5,17.5 A3.5,3.5 0 0,1 48,14 Z" />
+    </group>
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:rotation="90">
+        <path
+            android:fillColor="#F5F6F5"
+            android:pathData="M48,14 L60,14 A3.5,3.5 0 0,1 63.5,17.5 L63.5,24 L44.5,24 L44.5,17.5 A3.5,3.5 0 0,1 48,14 Z" />
+    </group>
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:rotation="135">
+        <path
+            android:fillColor="#F5F6F5"
+            android:pathData="M48,14 L60,14 A3.5,3.5 0 0,1 63.5,17.5 L63.5,24 L44.5,24 L44.5,17.5 A3.5,3.5 0 0,1 48,14 Z" />
+    </group>
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:rotation="180">
+        <path
+            android:fillColor="#F5F6F5"
+            android:pathData="M48,14 L60,14 A3.5,3.5 0 0,1 63.5,17.5 L63.5,24 L44.5,24 L44.5,17.5 A3.5,3.5 0 0,1 48,14 Z" />
+    </group>
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:rotation="225">
+        <path
+            android:fillColor="#F5F6F5"
+            android:pathData="M48,14 L60,14 A3.5,3.5 0 0,1 63.5,17.5 L63.5,24 L44.5,24 L44.5,17.5 A3.5,3.5 0 0,1 48,14 Z" />
+    </group>
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:rotation="270">
+        <path
+            android:fillColor="#F5F6F5"
+            android:pathData="M48,14 L60,14 A3.5,3.5 0 0,1 63.5,17.5 L63.5,24 L44.5,24 L44.5,17.5 A3.5,3.5 0 0,1 48,14 Z" />
+    </group>
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:rotation="315">
+        <path
+            android:fillColor="#F5F6F5"
+            android:pathData="M48,14 L60,14 A3.5,3.5 0 0,1 63.5,17.5 L63.5,24 L44.5,24 L44.5,17.5 A3.5,3.5 0 0,1 48,14 Z" />
+    </group>
+
+    <!-- Cuerpo circular principal del engranaje (con recorte interior transparente) -->
+    <path
+        android:fillColor="#F5F6F5"
+        android:fillType="evenOdd"
+        android:pathData="M54,21 A33,33 0 1,0 54,87 A33,33 0 1,0 54,21 Z
+                        M54,29 A25,25 0 1,1 54,79 A25,25 0 1,1 54,29 Z" />
+
+    <!-- Línea sutil de definición interior en el aro blanco -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,25 A29,29 0 1,0 54,83 A29,29 0 1,0 54,25 Z"
+        android:strokeWidth="1.2"
+        android:strokeColor="#DCE2DE" />
+
+    <!-- Aro amarillo/ámbar que bordea el círculo central -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,30.2 A23.8,23.8 0 1,0 54,77.8 A23.8,23.8 0 1,0 54,30.2 Z"
+        android:strokeWidth="2.4"
+        android:strokeColor="#F4B41A" />
+
+    <!-- Círculo central verde oscuro -->
+    <path
+        android:fillColor="#0E6B3E"
+        android:pathData="M54,31.4 A22.6,22.6 0 1,0 54,76.6 A22.6,22.6 0 1,0 54,31.4 Z" />
+
+    <!-- Barra superior del signo de exclamación (cápsula blanca vertical) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M50.5,40.5 L57.5,40.5 A3.5,3.5 0 0,1 61,44 L61,56.5 A3.5,3.5 0 0,1 57.5,60 L50.5,60 A3.5,3.5 0 0,1 47,56.5 L47,44 A3.5,3.5 0 0,1 50.5,40.5 Z" />
+
+    <!-- Punto inferior del signo de exclamación (amarillo/dorado) -->
+    <path
+        android:fillColor="#F7BE27"
+        android:pathData="M54,64.2 A4.3,4.3 0 1,0 54,72.8 A4.3,4.3 0 1,0 54,64.2 Z" />
+
+    <!-- Indicador superior derecho: aro blanco exterior -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M85,17.5 A7.5,7.5 0 1,0 85,32.5 A7.5,7.5 0 1,0 85,17.5 Z" />
+
+    <!-- Indicador superior derecho: círculo naranja interior -->
+    <path
+        android:fillColor="#E84E0F"
+        android:pathData="M85,20.2 A4.8,4.8 0 1,0 85,29.8 A4.8,4.8 0 1,0 85,20.2 Z" />
+
+</vector>

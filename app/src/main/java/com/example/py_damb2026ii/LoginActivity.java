@@ -13,223 +13,140 @@ import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 
-import com.example.py_damb2026ii.Interface.JCPyAnyApi;
 import com.example.py_damb2026ii.databinding.ActivityLoginBinding;
-import com.example.py_damb2026ii.model.RequAuth;
-import com.example.py_damb2026ii.model.RptaAuth;
-import com.example.py_damb2026ii.model.RptaInsertarIncidente;
+import com.example.py_damb2026ii.repository.SupabaseAuthRepository;
+import com.example.py_damb2026ii.repository.AuthCallback;
+import com.example.py_damb2026ii.repository.MobileUser;
 import com.google.android.material.snackbar.Snackbar;
 import com.google.firebase.messaging.FirebaseMessaging;
-
-import java.util.HashMap;
-import java.util.Map;
-
-import retrofit2.Call;
-import retrofit2.Callback;
-import retrofit2.Response;
-import retrofit2.Retrofit;
-import retrofit2.converter.gson.GsonConverterFactory;
 import android.graphics.Color;
 
-/**
- * LoginActivity
- * Pantalla de inicio de sesión de la aplicación.
- * Maneja la entrada de correo/usuario y contraseña, valida credenciales contra la API Flask mediante JWT,
- * guarda la sesión en SharedPreferences, registra el token FCM para notificaciones push y navega a MainActivity.
- */
 public class LoginActivity extends AppCompatActivity {
 
-    private ActivityLoginBinding binding; // Objeto de enlace de vista (ViewBinding)
-    private SharedPreferences prefs; // Preferencias locales para guardar datos de sesión
+    private ActivityLoginBinding binding;
+    private SharedPreferences prefs;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        // Paso 1: Abrir el archivo de preferencias "USAT_SP"
         SharedPreferences checkPrefs = getSharedPreferences("USAT_SP", Context.MODE_PRIVATE);
-        // Paso 2: Leer el token JWT guardado
         String tokenPersistente = checkPrefs.getString("TOKEN_JWT", "");
-        
-        // Paso 3: Si ya existe un token guardado, saltar el login e ir directo a MainActivity
         if (!tokenPersistente.isEmpty()) {
             Intent intent = new Intent(LoginActivity.this, MainActivity.class);
             startActivity(intent);
-            finish(); // Cerrar LoginActivity
+            finish();
             return;
         }
 
-        // Configurar los colores de las barras de estado y navegación del sistema
         getWindow().setStatusBarColor(getColor(R.color.screenBackgroundColor));
         getWindow().setNavigationBarColor(getColor(R.color.screenBackgroundColor));
         getWindow().getDecorView().setSystemUiVisibility(
                 View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         );
 
-        // Inicializar SharedPreferences
         prefs = getSharedPreferences("USAT_SP", Context.MODE_PRIVATE);
-        // Inflar la vista de login mediante ViewBinding
         binding = ActivityLoginBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
 
-        // Configurar título "IncidentApp" con colores
         configurarTitulo();
 
-        // Listener para opción de contraseña olvidada
         binding.txtForgot.setOnClickListener(v -> {
-            Snackbar.make(binding.getRoot(),
+            Snackbar.make(
+                    binding.getRoot(),
                     "La recuperación de contraseña estará disponible próximamente.",
-                    Snackbar.LENGTH_LONG).show();
+                    Snackbar.LENGTH_LONG
+            ).show();
         });
 
-        // Listener del botón para procesar el inicio de sesión
-        binding.nextButton.setOnClickListener(v -> ejecutarAutenticacion());
-    }
+        binding.nextButton.setOnClickListener(v -> {
+            String usuario = binding.usernameEditText.getText() == null
+                    ? ""
+                    : binding.usernameEditText.getText().toString().trim();
 
-    /**
-     * Procesa la entrada del usuario, valida que no esté vacía y realiza la llamada a la API Flask /auth.
-     */
-    private void ejecutarAutenticacion() {
-        // Leer texto de usuario/correo
-        String usuario = binding.usernameEditText.getText() == null ? ""
-                : binding.usernameEditText.getText().toString().trim();
-        // Leer texto de contraseña
-        String clave = binding.passwordEditText.getText() == null ? ""
-                : binding.passwordEditText.getText().toString();
+            String clave = binding.passwordEditText.getText() == null
+                    ? ""
+                    : binding.passwordEditText.getText().toString();
 
-        // Validar que ambos campos contengan texto
-        if (usuario.isEmpty() || clave.isEmpty()) {
-            binding.txtRptaJson.setText("Ingresa usuario y contraseña");
-            return;
-        }
+            if (usuario.isEmpty() || clave.isEmpty()) {
+                binding.txtRptaJson.setText("Ingresa usuario y contraseña");
+                return;
+            }
 
-        // Bloquear botón e indicar estado "Ingresando..."
-        binding.nextButton.setEnabled(false);
-        binding.nextButton.setText("Ingresando...");
-        binding.txtRptaJson.setText("");
+            binding.nextButton.setEnabled(false);
+            binding.nextButton.setText("Ingresando...");
+            binding.txtRptaJson.setText("");
 
-        // Crear objeto Request con las credenciales
-        RequAuth req = new RequAuth();
-        req.setUsername(usuario);
-        req.setPassword(clave);
+            SupabaseAuthRepository.INSTANCE.login(usuario, clave, new AuthCallback() {
+                @Override
+                public void onSuccess(
+                        @NonNull MobileUser user,
+                        @NonNull java.util.List<com.example.py_damb2026ii.repository.MobileMembership> memberships,
+                        @NonNull String accessToken,
+                        @NonNull String refreshToken) {
 
-        // Crear cliente Retrofit con la URL base de PythonAnywhere
-        JCPyAnyApi api = new Retrofit.Builder()
-                .baseUrl(getString(R.string.dominioWS))
-                .addConverterFactory(GsonConverterFactory.create())
-                .build()
-                .create(JCPyAnyApi.class);
-
-        // Ejecutar petición POST /auth de forma asíncrona
-        api.auth(req).enqueue(new Callback<RptaAuth>() {
-            @Override
-            public void onResponse(@NonNull Call<RptaAuth> call, @NonNull Response<RptaAuth> response) {
-                // Habilitar botón nuevamente
-                binding.nextButton.setEnabled(true);
-                binding.nextButton.setText("Ingresar");
-
-                // Error HTTP 401: Credenciales inválidas
-                if (response.code() == 401) {
-                    mostrarError("Correo o contraseña incorrectos. Inténtalo nuevamente.");
-                    return;
-                }
-
-                // Error HTTP distinto a éxito
-                if (!response.isSuccessful() || response.body() == null) {
-                    mostrarError("No se pudo iniciar sesión. Verifica tus datos.");
-                    return;
-                }
-
-                // Obtener objeto respuesta RptaAuth
-                RptaAuth r = response.body();
-                if (r.getAccess_token() == null || r.getAccess_token().isEmpty()) {
-                    mostrarError("No se pudo validar tu sesión. Inténtalo nuevamente.");
-                    return;
-                }
-
-                // Guardar los datos de sesión devueltos en SharedPreferences ("USAT_SP")
-                SharedPreferences.Editor editor = prefs.edit()
-                        .putString("TOKEN_JWT", r.getAccess_token()) // Token de autorización JWT
-                        .putString("USER_ROLE", r.getRol()) // Rol (Administrador, Técnico, Solicitante)
-                        .putString("USER_NAME", r.getNombreVisible(usuario)); // Nombre del usuario
-
-                if (r.getUser() != null) {
-                    editor.putInt("USER_ID", r.getUser().getId()); // ID numérico de usuario
-                    editor.putInt("USER_ID_SUCURSAL", r.getUser().getIdSucursal()); // ID de sucursal
-                    if (r.getUser().getSucursal() != null) {
-                        editor.putString("USER_SUCURSAL_NOMBRE", r.getUser().getSucursal()); // Nombre sucursal
+                    String areasStr = "";
+                    if (user.getAreasAutorizadasList() != null && !user.getAreasAutorizadasList().isEmpty()) {
+                        areasStr = android.text.TextUtils.join(",", user.getAreasAutorizadasList());
                     }
+
+                    SharedPreferences.Editor editor = prefs.edit()
+                            .putString("TOKEN_JWT", accessToken)
+                            .putString("REFRESH_TOKEN", refreshToken)
+                            .putLong("SESSION_START", System.currentTimeMillis())
+                            .putString("USER_ROLE", user.getRol())
+                            .putString("USER_NAME", user.getNombre())
+                            .putString("USER_CORREO", user.getCorreo())
+                            .putString("USER_EMAIL", user.getCorreo())
+                            .putString("USER_ID", user.getId())
+                            .putString("USER_EMPRESA_ID", user.getEmpresa_id() != null ? user.getEmpresa_id() : "")
+                            .putString("USER_EMPRESA_NOMBRE", user.getEmpresaNombre() != null ? user.getEmpresaNombre() : "")
+                            .putString("USER_SUCURSAL_NOMBRE", user.getSucursalNombre() != null ? user.getSucursalNombre() : "")
+                            .putBoolean("PUEDE_GESTIONAR_INCIDENTES", user.isPuedeGestionarIncidentes())
+                            .putString("AREAS_AUTORIZADAS", areasStr);
+
+                    if (user.getSucursal_id() != null) {
+                        editor.putString("USER_SUCURSAL_ID", user.getSucursal_id());
+                    }
+                    editor.commit();
+
+                    FirebaseMessaging.getInstance().getToken()
+                            .addOnSuccessListener(token -> {
+                                if (token != null && !token.isEmpty()) {
+                                    prefs.edit().putString("FCM_TOKEN", token).apply();
+                                    SupabaseAuthRepository.INSTANCE.registrarTokenPush(token);
+                                }
+                            });
+
+                    Intent intent = new Intent(LoginActivity.this, MainActivity.class);
+                    startActivity(intent);
+                    finish();
                 }
-                editor.apply(); // Guardar cambios asíncronamente
 
-                final String jwtToken = r.getAccess_token();
-                final String userCacheId = r.getNombreVisible(usuario);
-
-                // Activar sincronización de solicitudes pendientes creadas offline
-                com.example.py_damb2026ii.repository.IncidentRepository.getInstance().sincronizarPendientes(
-                        LoginActivity.this, jwtToken, userCacheId, (syncedCount, extraMsg) -> {}
-                );
-
-                // Obtener token FCM de Firebase Messaging y enviarlo al servidor
-                FirebaseMessaging.getInstance().getToken()
-                        .addOnSuccessListener(token -> {
-                            if (token != null && !token.isEmpty()) {
-                                prefs.edit().putString("FCM_TOKEN", token).apply();
-                                registrarFcmTokenServidor(jwtToken, token);
-                            }
-                        });
-
-                // Abrir MainActivity y cerrar LoginActivity
-                Intent intent = new Intent(LoginActivity.this, MainActivity.class);
-                startActivity(intent);
-                finish();
-            }
-
-            @Override
-            public void onFailure(@NonNull Call<RptaAuth> call, @NonNull Throwable t) {
-                // Habilitar botón y mostrar mensaje de error de conexión
-                binding.nextButton.setEnabled(true);
-                binding.nextButton.setText("Ingresar");
-                mostrarError("No se pudo conectar. Comprueba tu conexión a Internet.");
-            }
+                @Override
+                public void onError(@NonNull String message) {
+                    binding.nextButton.setEnabled(true);
+                    binding.nextButton.setText("Ingresar");
+                    mostrarError(message);
+                }
+            }, androidx.lifecycle.LifecycleOwnerKt.getLifecycleScope(LoginActivity.this));
         });
     }
 
-    /** Aplica dos colores a la cadena "IncidentApp" para dar estilo al título principal. */
     private void configurarTitulo() {
-        SpannableString titulo = new SpannableString("IncidentApp");
-        int colorIncident = ContextCompat.getColor(this, R.color.textPrimary);
-        int colorApp = ContextCompat.getColor(this, R.color.colorAccent);
+        SpannableString titulo = new SpannableString("IncidentCaral");
+        int colorIncident = ContextCompat.getColor(this, R.color.caral_green);
+        int colorApp = ContextCompat.getColor(this, R.color.caral_gold);
 
         titulo.setSpan(new ForegroundColorSpan(colorIncident), 0, 8, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        titulo.setSpan(new ForegroundColorSpan(colorApp), 8, 11, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        titulo.setSpan(new ForegroundColorSpan(colorApp), 8, 13, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         binding.loginTitle.setText(titulo);
     }
 
-    /** Envía el token de notificaciones FCM generado por Firebase al servidor backend. */
-    private void registrarFcmTokenServidor(String jwtToken, String fcmToken) {
-        JCPyAnyApi api = new Retrofit.Builder()
-                .baseUrl(getString(R.string.dominioWS))
-                .addConverterFactory(GsonConverterFactory.create())
-                .build()
-                .create(JCPyAnyApi.class);
-
-        Map<String, String> body = new HashMap<>();
-        body.put("fcm_token", fcmToken);
-
-        api.registrarFcmToken("JWT " + jwtToken, body).enqueue(new Callback<RptaInsertarIncidente>() {
-            @Override
-            public void onResponse(@NonNull Call<RptaInsertarIncidente> call, @NonNull Response<RptaInsertarIncidente> response) {}
-            @Override
-            public void onFailure(@NonNull Call<RptaInsertarIncidente> call, @NonNull Throwable t) {}
-        });
-    }
-
-    /** Muestra mensajes de aviso o error en un Snackbar flotante estilizado. */
     private void mostrarError(String mensaje) {
         binding.txtRptaJson.setText(mensaje);
         Snackbar snackbar = Snackbar.make(binding.getRoot(), mensaje, Snackbar.LENGTH_LONG);
-        snackbar.setBackgroundTint(Color.parseColor("#243743"));
+        snackbar.setBackgroundTint(ContextCompat.getColor(this, R.color.caral_text_primary));
         snackbar.setTextColor(Color.WHITE);
         snackbar.show();
     }

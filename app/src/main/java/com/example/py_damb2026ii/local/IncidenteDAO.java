@@ -18,7 +18,7 @@ public interface IncidenteDAO {
     void insertAll(List<IncidenteEntity> incidentes);
 
     /** Obtiene todos los incidentes almacenados en caché para el usuario especificado. */
-    @Query("SELECT * FROM incidentes_cache WHERE id_usuario_cache = :idUsuarioCache ORDER BY id DESC")
+    @Query("SELECT * FROM incidentes_cache WHERE id_usuario_cache = :idUsuarioCache ORDER BY fecha_registro DESC")
     List<IncidenteEntity> getIncidentesPorUsuario(String idUsuarioCache);
 
     /** Elimina la caché de incidentes del usuario indicado. */

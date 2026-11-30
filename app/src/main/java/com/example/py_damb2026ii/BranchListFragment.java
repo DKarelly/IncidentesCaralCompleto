@@ -16,47 +16,38 @@ import androidx.fragment.app.Fragment;
 import androidx.navigation.Navigation;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
-import com.example.py_damb2026ii.Interface.JCPyAnyApi;
 import com.example.py_damb2026ii.databinding.FragmentBranchListBinding;
-import com.example.py_damb2026ii.model.RptaObtenerSucursales;
 import com.example.py_damb2026ii.model.RptaObtenerUsuarios;
 import com.example.py_damb2026ii.network.SucursalEntry;
-import com.google.android.material.button.MaterialButton;
+import com.example.py_damb2026ii.repository.ResultCallback;
+import com.example.py_damb2026ii.repository.SucursalDto;
+import com.example.py_damb2026ii.repository.SupabaseIncidentRepository;
+import com.example.py_damb2026ii.repository.UsuarioPerfilDto;
+import com.example.py_damb2026ii.util.RolHelper;
+import com.example.py_damb2026ii.util.SesionHelper;
 import com.google.android.material.snackbar.Snackbar;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-import retrofit2.Call;
-import retrofit2.Callback;
-import retrofit2.Response;
-import retrofit2.Retrofit;
-import retrofit2.converter.gson.GsonConverterFactory;
-
 /**
  * BranchListFragment
- * Gestor de la lista de sucursales y la lista de colaboradores/usuarios registrados.
- * Permite buscar por nombre y navegar hacia el registro de nuevas sucursales o colaboradores.
+ * Gestor de sucursales y colaboradores usando Supabase.
  */
 public class BranchListFragment extends Fragment {
 
     private FragmentBranchListBinding binding;
-
     private SharedPreferences sharedPref;
 
-    private JCPyAnyApi api;
-
-    private final List<SucursalEntry> sucursales =
-            new ArrayList<>();
-
-    private final List<RptaObtenerUsuarios.Usuario> colaboradores =
-            new ArrayList<>();
+    private final List<SucursalEntry> sucursales = new ArrayList<>();
+    private final List<RptaObtenerUsuarios.Usuario> colaboradores = new ArrayList<>();
 
     private boolean mostrandoSucursales = true;
+    private BranchCardRecyclerViewAdapter sucursalAdapter;
+    private CollaboratorCardRecyclerViewAdapter colaboradorAdapter;
 
-    public BranchListFragment() {
-    }
+    public BranchListFragment() {}
 
     @Override
     public View onCreateView(
@@ -64,7 +55,6 @@ public class BranchListFragment extends Fragment {
             ViewGroup container,
             Bundle savedInstanceState) {
 
-        // Inicializar lectura de preferencias locales "USAT_SP"
         sharedPref = requireActivity().getSharedPreferences(
                 "USAT_SP",
                 Context.MODE_PRIVATE
@@ -76,15 +66,6 @@ public class BranchListFragment extends Fragment {
                 false
         );
 
-        // Inicializar cliente HTTP Retrofit con la URL base
-        Retrofit retrofit = new Retrofit.Builder()
-                .baseUrl(getString(R.string.dominioWS))
-                .addConverterFactory(GsonConverterFactory.create())
-                .build();
-
-        api = retrofit.create(JCPyAnyApi.class);
-
-        // Configurar administradores de diseño LinearLayoutManager para los RecyclerViews
         binding.recyclerViewBranches.setLayoutManager(
                 new LinearLayoutManager(requireContext())
         );
@@ -93,431 +74,212 @@ public class BranchListFragment extends Fragment {
                 new LinearLayoutManager(requireContext())
         );
 
-        // Configurar los listeners de eventos y la pestaña inicial (Sucursales)
+        sucursalAdapter = new BranchCardRecyclerViewAdapter(new ArrayList<>());
+        binding.recyclerViewBranches.setAdapter(sucursalAdapter);
+
+        colaboradorAdapter = new CollaboratorCardRecyclerViewAdapter(new ArrayList<>());
+        binding.recyclerViewCollaborators.setAdapter(colaboradorAdapter);
+
         configurarEventos();
         mostrarPestana(true);
+
+        cargarSucursales();
+        cargarColaboradores();
 
         return binding.getRoot();
     }
 
-    private boolean esAdministradorEmpresa() {
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (binding != null) {
+            cargarSucursales();
+            cargarColaboradores();
+        }
+    }
 
-        return "Administrador".equalsIgnoreCase(
-                sharedPref.getString("USER_ROLE", "")
-        );
+    private boolean esAdministradorEmpresa() {
+        return RolHelper.esAdmin(requireContext()) || RolHelper.puedeGestionar(requireContext());
     }
 
     private void configurarEventos() {
+        binding.btnTabBranches.setOnClickListener(v -> mostrarPestana(true));
+        binding.btnTabCollaborators.setOnClickListener(v -> mostrarPestana(false));
 
-        binding.btnTabBranches.setOnClickListener(v ->
-                mostrarPestana(true)
+        binding.btnAddBranch.setOnClickListener(v ->
+                Navigation.findNavController(v).navigate(R.id.AddBranchFragment)
         );
 
-        binding.btnTabCollaborators.setOnClickListener(v ->
-                mostrarPestana(false)
+        binding.btnAddCollaborator.setOnClickListener(v ->
+                Navigation.findNavController(v).navigate(R.id.AddCollaboratorFragment)
         );
 
-        binding.btnAddBranch.setOnClickListener(v -> {
-
-            Navigation.findNavController(v).navigate(
-                    R.id.AddBranchFragment
-            );
+        binding.inputSearch.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int st, int c, int a) {}
+            public void onTextChanged(CharSequence s, int st, int before, int count) { filtrar(); }
+            public void afterTextChanged(Editable e) {}
         });
+    }
 
-        binding.btnAddCollaborator.setOnClickListener(v -> {
+    private void mostrarPestana(boolean sucursalesTab) {
+        mostrandoSucursales = sucursalesTab;
 
-            Navigation.findNavController(v).navigate(
-                    R.id.AddCollaboratorFragment
-            );
-        });
+        int colorActivo = androidx.core.content.ContextCompat.getColor(requireContext(), R.color.caral_green);
+        int colorInactivo = androidx.core.content.ContextCompat.getColor(requireContext(), R.color.caral_text_secondary);
+        int fondoActivo = androidx.core.content.ContextCompat.getColor(requireContext(), R.color.caral_soft_green);
+        int fondoInactivo = Color.parseColor("#FFFFFF");
 
-        binding.inputSearch.addTextChangedListener(
-                new TextWatcher() {
+        binding.btnTabBranches.setBackgroundTintList(ColorStateList.valueOf(sucursalesTab ? fondoActivo : fondoInactivo));
+        binding.btnTabBranches.setTextColor(sucursalesTab ? colorActivo : colorInactivo);
 
+        binding.btnTabCollaborators.setBackgroundTintList(ColorStateList.valueOf(!sucursalesTab ? fondoActivo : fondoInactivo));
+        binding.btnTabCollaborators.setTextColor(!sucursalesTab ? colorActivo : colorInactivo);
+
+        binding.recyclerViewBranches.setVisibility(sucursalesTab ? View.VISIBLE : View.GONE);
+        binding.recyclerViewCollaborators.setVisibility(!sucursalesTab ? View.VISIBLE : View.GONE);
+
+        binding.txtEmptyBranches.setVisibility(sucursalesTab && sucursales.isEmpty() ? View.VISIBLE : View.GONE);
+        binding.txtEmptyCollaborators.setVisibility(!sucursalesTab && colaboradores.isEmpty() ? View.VISIBLE : View.GONE);
+
+        boolean esAdmin = esAdministradorEmpresa();
+        binding.btnAddBranch.setVisibility(sucursalesTab && esAdmin ? View.VISIBLE : View.GONE);
+        binding.btnAddCollaborator.setVisibility(!sucursalesTab && esAdmin ? View.VISIBLE : View.GONE);
+
+        filtrar();
+    }
+
+    private void cargarSucursales() {
+        if (mostrandoSucursales) {
+            mostrarEstado("Cargando sucursales...", true);
+        }
+
+        SupabaseIncidentRepository.INSTANCE.listarSucursales(
+                androidx.lifecycle.LifecycleOwnerKt.getLifecycleScope(this),
+                new ResultCallback<List<SucursalDto>>() {
                     @Override
-                    public void beforeTextChanged(
-                            CharSequence s,
-                            int start,
-                            int count,
-                            int after) {
-                    }
-
-                    @Override
-                    public void onTextChanged(
-                            CharSequence s,
-                            int start,
-                            int before,
-                            int count) {
-
-                        if (mostrandoSucursales) {
-                            renderizarSucursales();
-                        } else {
-                            renderizarColaboradores();
+                    public void onSuccess(@NonNull List<SucursalDto> data) {
+                        if (!isAdded() || binding == null) return;
+                        sucursales.clear();
+                        for (SucursalDto dto : data) {
+                            if (dto != null) {
+                                sucursales.add(new SucursalEntry(dto.getId(), dto.getNombre(), dto.getDireccion(), dto.getLat(), dto.getLng(), null));
+                            }
                         }
+                        renderizarSucursales();
                     }
 
                     @Override
-                    public void afterTextChanged(Editable s) {
+                    public void onError(@NonNull String message, boolean authExpired) {
+                        if (!isAdded() || binding == null) return;
+                        if (authExpired) {
+                            SesionHelper.cerrarSesionPorVencimiento(requireContext());
+                            return;
+                        }
+                        mostrarEstado("Error cargando sucursales: " + message, true);
                     }
                 }
         );
     }
 
-    private void mostrarPestana(boolean sucursalesTab) {
+    private void cargarColaboradores() {
+        if (!mostrandoSucursales) {
+            mostrarEstado("Cargando colaboradores...", false);
+        }
 
-        if (binding == null) return;
+        SupabaseIncidentRepository.INSTANCE.listarUsuarios(
+                androidx.lifecycle.LifecycleOwnerKt.getLifecycleScope(this),
+                new ResultCallback<List<UsuarioPerfilDto>>() {
+                    @Override
+                    public void onSuccess(@NonNull List<UsuarioPerfilDto> data) {
+                        if (!isAdded() || binding == null) return;
+                        colaboradores.clear();
+                        for (UsuarioPerfilDto dto : data) {
+                            if (dto != null) {
+                                String rol = dto.getRol();
+                                RptaObtenerUsuarios.Usuario u = new RptaObtenerUsuarios.Usuario();
+                                u.setId(dto.getId());
+                                u.setNombre(dto.getNombre());
+                                u.setCorreo(dto.getCorreo());
+                                u.setRol(dto.getRol());
+                                u.setActivo(dto.isActivoBool());
+                                colaboradores.add(u);
+                            }
+                        }
+                        renderizarColaboradores();
+                    }
 
-        mostrandoSucursales = sucursalesTab;
-
-        binding.recyclerViewBranches.setVisibility(
-                sucursalesTab ? View.VISIBLE : View.GONE
+                    @Override
+                    public void onError(@NonNull String message, boolean authExpired) {
+                        if (!isAdded() || binding == null) return;
+                        if (authExpired) {
+                            SesionHelper.cerrarSesionPorVencimiento(requireContext());
+                            return;
+                        }
+                        mostrarEstado("Error cargando colaboradores: " + message, false);
+                    }
+                }
         );
+    }
 
-        binding.recyclerViewCollaborators.setVisibility(
-                sucursalesTab ? View.GONE : View.VISIBLE
-        );
+    private void renderizarSucursales() {
+        if (binding == null || !mostrandoSucursales) return;
+        String q = binding.inputSearch.getText() == null ? "" : binding.inputSearch.getText().toString().toLowerCase(Locale.ROOT).trim();
 
-        binding.btnAddBranch.setVisibility(
-                sucursalesTab ? View.VISIBLE : View.GONE
-        );
+        List<SucursalEntry> filtradas = new ArrayList<>();
+        for (SucursalEntry s : sucursales) {
+            if (q.isEmpty() || s.nombre.toLowerCase(Locale.ROOT).contains(q) || (s.direccion != null && s.direccion.toLowerCase(Locale.ROOT).contains(q))) {
+                filtradas.add(s);
+            }
+        }
 
-        binding.btnAddCollaborator.setVisibility(
-                sucursalesTab ? View.GONE : View.VISIBLE
-        );
+        sucursalAdapter.updateData(filtradas);
+        binding.txtEmptyBranches.setVisibility(filtradas.isEmpty() ? View.VISIBLE : View.GONE);
+        binding.recyclerViewBranches.setVisibility(filtradas.isEmpty() ? View.GONE : View.VISIBLE);
+        if (!filtradas.isEmpty()) {
+            binding.txtEmptyBranches.setText("");
+        }
+    }
 
-        binding.txtEmptyBranches.setVisibility(View.GONE);
-        binding.txtEmptyCollaborators.setVisibility(View.GONE);
+    private void renderizarColaboradores() {
+        if (binding == null || mostrandoSucursales) return;
+        String q = binding.inputSearch.getText() == null ? "" : binding.inputSearch.getText().toString().toLowerCase(Locale.ROOT).trim();
 
-        binding.inputSearch.setHint(
-                sucursalesTab
-                        ? "Buscar sucursal..."
-                        : "Buscar colaborador..."
-        );
+        List<RptaObtenerUsuarios.Usuario> filtrados = new ArrayList<>();
+        for (RptaObtenerUsuarios.Usuario c : colaboradores) {
+            String nombre = c.getNombre() != null ? c.getNombre() : "";
+            String correo = c.getCorreo() != null ? c.getCorreo() : "";
+            String rol = c.getRol() != null ? c.getRol() : "";
+            if (q.isEmpty() || nombre.toLowerCase(Locale.ROOT).contains(q) || correo.toLowerCase(Locale.ROOT).contains(q) || rol.toLowerCase(Locale.ROOT).contains(q)) {
+                filtrados.add(c);
+            }
+        }
 
-        actualizarEstiloTab(
-                binding.btnTabBranches,
-                sucursalesTab
-        );
+        colaboradorAdapter.updateData(filtrados);
+        binding.txtEmptyCollaborators.setVisibility(filtrados.isEmpty() ? View.VISIBLE : View.GONE);
+        binding.recyclerViewCollaborators.setVisibility(filtrados.isEmpty() ? View.GONE : View.VISIBLE);
+        if (!filtrados.isEmpty()) {
+            binding.txtEmptyCollaborators.setText("");
+        }
+    }
 
-        actualizarEstiloTab(
-                binding.btnTabCollaborators,
-                !sucursalesTab
-        );
-
-        if (sucursalesTab) {
+    private void filtrar() {
+        if (mostrandoSucursales) {
             renderizarSucursales();
         } else {
             renderizarColaboradores();
         }
     }
 
-    private void actualizarEstiloTab(
-            MaterialButton boton,
-            boolean seleccionado) {
-
-        int fondo = Color.parseColor(
-                seleccionado ? "#E7F2F8" : "#FFFFFF"
-        );
-
-        int texto = Color.parseColor(
-                seleccionado ? "#4E7D9A" : "#71869A"
-        );
-
-        int borde = Color.parseColor("#D9E6EE");
-
-        boton.setBackgroundTintList(
-                ColorStateList.valueOf(fondo)
-        );
-
-        boton.setTextColor(texto);
-
-        boton.setStrokeColor(
-                ColorStateList.valueOf(borde)
-        );
-    }
-
-    @Override
-    public void onResume() {
-        super.onResume();
-
-        if (binding != null && esAdministradorEmpresa()) {
-            cargarSucursales();
-            cargarColaboradores();
-        }
-    }
-
-    private void cargarSucursales() {
-
-        String token = sharedPref.getString(
-                "TOKEN_JWT",
-                ""
-        );
-
-        if (token.isEmpty()) return;
-
-        if (mostrandoSucursales) {
-            mostrarEstado(
-                    "Cargando sucursales...",
-                    true
-            );
-        }
-
-        api.obtenerSucursales("JWT " + token)
-                .enqueue(new Callback<RptaObtenerSucursales>() {
-
-                    @Override
-                    public void onResponse(
-                            @NonNull Call<RptaObtenerSucursales> call,
-                            @NonNull Response<RptaObtenerSucursales> response) {
-
-                        if (!isAdded() || binding == null) return;
-
-                        if (response.code() == 401) {
-                            com.example.py_damb2026ii.util.SesionHelper.cerrarSesionPorVencimiento(requireContext());
-                            return;
-                        }
-
-                        RptaObtenerSucursales rpta = response.body();
-
-                        if (!response.isSuccessful()
-                                || rpta == null
-                                || rpta.getCode() != 1) {
-
-                            mostrarEstado(
-                                    "No se pudieron cargar las sucursales.",
-                                    true
-                            );
-
-                            return;
-                        }
-
-                        sucursales.clear();
-
-                        if (rpta.getData() != null) {
-                            sucursales.addAll(rpta.getData());
-                        }
-
-                        renderizarSucursales();
-                    }
-
-                    @Override
-                    public void onFailure(
-                            @NonNull Call<RptaObtenerSucursales> call,
-                            @NonNull Throwable t) {
-
-                        if (!isAdded() || binding == null) return;
-
-                        mostrarEstado(
-                                "Error de conexión al cargar sucursales.",
-                                true
-                        );
-                    }
-                });
-    }
-
-    private void cargarColaboradores() {
-
-        String token = sharedPref.getString(
-                "TOKEN_JWT",
-                ""
-        );
-
-        if (token.isEmpty()) return;
-
-        if (!mostrandoSucursales) {
-            mostrarEstado(
-                    "Cargando colaboradores...",
-                    false
-            );
-        }
-
-        api.obtenerUsuarios("JWT " + token)
-                .enqueue(new Callback<RptaObtenerUsuarios>() {
-
-                    @Override
-                    public void onResponse(
-                            @NonNull Call<RptaObtenerUsuarios> call,
-                            @NonNull Response<RptaObtenerUsuarios> response) {
-
-                        if (!isAdded() || binding == null) return;
-
-                        if (response.code() == 401) {
-                            com.example.py_damb2026ii.util.SesionHelper.cerrarSesionPorVencimiento(requireContext());
-                            return;
-                        }
-
-                        RptaObtenerUsuarios rpta = response.body();
-
-                        if (!response.isSuccessful()
-                                || rpta == null
-                                || rpta.getCode() != 1) {
-
-                            mostrarEstado(
-                                    "No se pudieron cargar los colaboradores.",
-                                    false
-                            );
-
-                            return;
-                        }
-
-                        colaboradores.clear();
-
-                        if (rpta.getData() != null) {
-
-                            for (RptaObtenerUsuarios.Usuario usuario
-                                    : rpta.getData()) {
-
-                                String rol = usuario.getRol();
-
-                                if ("Técnico".equalsIgnoreCase(rol)
-                                        || "Solicitante".equalsIgnoreCase(rol)) {
-
-                                    colaboradores.add(usuario);
-                                }
-                            }
-                        }
-
-                        renderizarColaboradores();
-                    }
-
-                    @Override
-                    public void onFailure(
-                            @NonNull Call<RptaObtenerUsuarios> call,
-                            @NonNull Throwable t) {
-
-                        if (!isAdded() || binding == null) return;
-
-                        mostrarEstado(
-                                "Error de conexión al cargar colaboradores.",
-                                false
-                        );
-                    }
-                });
-    }
-
-    private void renderizarSucursales() {
-
-        if (binding == null || !mostrandoSucursales) return;
-
-        String busqueda = binding.inputSearch
-                .getText().toString()
-                .trim()
-                .toLowerCase(Locale.ROOT);
-
-        List<SucursalEntry> filtradas = new ArrayList<>();
-
-        for (SucursalEntry sucursal : sucursales) {
-
-            String nombre = sucursal.nombre == null
-                    ? ""
-                    : sucursal.nombre.toLowerCase(Locale.ROOT);
-
-            String direccion = sucursal.direccion == null
-                    ? ""
-                    : sucursal.direccion.toLowerCase(Locale.ROOT);
-
-            if (nombre.contains(busqueda)
-                    || direccion.contains(busqueda)) {
-
-                filtradas.add(sucursal);
-            }
-        }
-
-        if (filtradas.isEmpty()) {
-
-            mostrarEstado(
-                    sucursales.isEmpty()
-                            ? "Todavía no tienes sucursales registradas."
-                            : "No se encontraron sucursales.",
-                    true
-            );
-
-            return;
-        }
-
-        binding.txtEmptyBranches.setVisibility(View.GONE);
-        binding.recyclerViewBranches.setVisibility(View.VISIBLE);
-
-        BranchCardRecyclerViewAdapter adapter =
-                new BranchCardRecyclerViewAdapter(filtradas);
-
-        binding.recyclerViewBranches.setAdapter(adapter);
-    }
-
-    private void renderizarColaboradores() {
-
-        if (binding == null || mostrandoSucursales) return;
-
-        String busqueda = binding.inputSearch
-                .getText().toString()
-                .trim()
-                .toLowerCase(Locale.ROOT);
-
-        List<RptaObtenerUsuarios.Usuario> filtrados =
-                new ArrayList<>();
-
-        for (RptaObtenerUsuarios.Usuario usuario : colaboradores) {
-
-            String nombre = usuario.getNombre() == null
-                    ? ""
-                    : usuario.getNombre().toLowerCase(Locale.ROOT);
-
-            String correo = usuario.getCorreo() == null
-                    ? ""
-                    : usuario.getCorreo().toLowerCase(Locale.ROOT);
-
-            String sucursal = usuario.getNombreSucursal() == null
-                    ? ""
-                    : usuario.getNombreSucursal().toLowerCase(Locale.ROOT);
-
-            if (nombre.contains(busqueda)
-                    || correo.contains(busqueda)
-                    || sucursal.contains(busqueda)) {
-
-                filtrados.add(usuario);
-            }
-        }
-
-        if (filtrados.isEmpty()) {
-
-            mostrarEstado(
-                    colaboradores.isEmpty()
-                            ? "Todavía no tienes colaboradores registrados."
-                            : "No se encontraron colaboradores.",
-                    false
-            );
-
-            return;
-        }
-
-        binding.txtEmptyCollaborators.setVisibility(View.GONE);
-        binding.recyclerViewCollaborators.setVisibility(View.VISIBLE);
-
-        CollaboratorCardRecyclerViewAdapter adapter =
-                new CollaboratorCardRecyclerViewAdapter(filtrados);
-
-        binding.recyclerViewCollaborators.setAdapter(adapter);
-    }
-
-    private void mostrarEstado(
-            String mensaje,
-            boolean esSucursal) {
-
+    private void mostrarEstado(String mensaje, boolean sucursalesTab) {
         if (binding == null) return;
-
-        if (esSucursal) {
-
-            binding.recyclerViewBranches.setVisibility(View.GONE);
-
+        if (sucursalesTab) {
             binding.txtEmptyBranches.setText(mensaje);
             binding.txtEmptyBranches.setVisibility(View.VISIBLE);
-
+            binding.recyclerViewBranches.setVisibility(View.GONE);
         } else {
-
-            binding.recyclerViewCollaborators.setVisibility(View.GONE);
-
             binding.txtEmptyCollaborators.setText(mensaje);
             binding.txtEmptyCollaborators.setVisibility(View.VISIBLE);
+            binding.recyclerViewCollaborators.setVisibility(View.GONE);
         }
     }
 

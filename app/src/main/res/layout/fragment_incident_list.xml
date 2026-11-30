@@ -60,7 +60,7 @@
                     android:layout_height="25dp"
                     android:layout_gravity="center"
                     android:src="@drawable/ic_bell_simple"
-                    android:tint="@color/colorPrimaryDark" />
+                    android:tint="@color/caral_gold" />
 
                 <!-- CONTADOR -->
                 <TextView

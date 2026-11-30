@@ -13,39 +13,33 @@ import androidx.fragment.app.Fragment;
 import androidx.navigation.fragment.NavHostFragment;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
-import com.example.py_damb2026ii.Interface.JCPyAnyApi;
 import com.example.py_damb2026ii.databinding.FragmentAlertsBinding;
-import com.example.py_damb2026ii.model.RptaInsertarIncidente;
-import com.example.py_damb2026ii.model.RptaObtenerNotificaciones;
 import com.example.py_damb2026ii.network.NotificacionEntry;
+import com.example.py_damb2026ii.repository.NotificacionDto;
+import com.example.py_damb2026ii.repository.ResultCallback;
+import com.example.py_damb2026ii.repository.SupabaseIncidentRepository;
 import com.example.py_damb2026ii.util.SesionHelper;
 import com.google.android.material.snackbar.Snackbar;
 
-import retrofit2.Call;
-import retrofit2.Callback;
-import retrofit2.Response;
-import retrofit2.Retrofit;
-import retrofit2.converter.gson.GsonConverterFactory;
-import android.util.Log;
+import java.util.ArrayList;
+import java.util.List;
+
 import com.example.py_damb2026ii.util.RefrescoPeriodico;
+import kotlin.Unit;
 
 /**
  * AlertsFragment
- * Centro de notificaciones del usuario.
- * Muestra las alertas recibidas sobre cambios de estado, asignaciones de técnicos o vencimiento de SLA.
- * Permite marcar las notificaciones como leídas e interactuar con ellas para abrir el incidente asociado.
+ * Centro de notificaciones del usuario consultando Supabase.
  */
 public class AlertsFragment extends Fragment {
 
-    private FragmentAlertsBinding binding; // Objeto de ViewBinding
-    private SharedPreferences prefs; // Almacenamiento local de preferencias
-    private JCPyAnyApi api; // Cliente de red Retrofit
-    private NotificacionAdapter adapter; // Adaptador para el RecyclerView de notificaciones
+    private FragmentAlertsBinding binding;
+    private SharedPreferences prefs;
+    private NotificacionAdapter adapter;
 
-    // Timer para refrescar las notificaciones en segundo plano cada 30 segundos
     private final RefrescoPeriodico refrescoAlertas =
             new RefrescoPeriodico(30000, () -> {
-                if (isAdded() && binding != null && api != null) {
+                if (isAdded() && binding != null) {
                     cargarNotificaciones();
                 }
             });
@@ -60,19 +54,9 @@ public class AlertsFragment extends Fragment {
         binding = FragmentAlertsBinding.inflate(inflater, container, false);
         prefs = requireActivity().getSharedPreferences("USAT_SP", Context.MODE_PRIVATE);
 
-        // Inicializar cliente HTTP Retrofit con la URL base
-        Retrofit retrofit = new Retrofit.Builder()
-                .baseUrl(getString(R.string.dominioWS))
-                .addConverterFactory(GsonConverterFactory.create())
-                .build();
-
-        api = retrofit.create(JCPyAnyApi.class);
-
-        // Mostrar rol activo del usuario
         String rol = prefs.getString("USER_ROLE", "Usuario");
         binding.txtRoleAlerts.setText(rol);
 
-        // Configurar RecyclerView y su adaptador NotificacionAdapter
         adapter = new NotificacionAdapter(this::abrirNotificacion);
         binding.recyclerAlerts.setLayoutManager(new LinearLayoutManager(requireContext()));
         binding.recyclerAlerts.setAdapter(adapter);
@@ -82,13 +66,11 @@ public class AlertsFragment extends Fragment {
                 R.color.colorPrimaryDark
         );
 
-        // Configurar SwipeRefresh para refrescar deslizando hacia abajo
         binding.swipeRefreshAlerts.setOnChildScrollUpCallback(
                 (parent, child) -> binding != null && binding.recyclerAlerts.canScrollVertically(-1)
         );
         binding.swipeRefreshAlerts.setOnRefreshListener(this::cargarNotificaciones);
 
-        // Evento para marcar todas las alertas como leídas
         binding.btnMarkAllRead.setOnClickListener(v -> marcarTodasLeidas());
 
         return binding.getRoot();
@@ -100,144 +82,135 @@ public class AlertsFragment extends Fragment {
         if (binding != null) {
             cargarNotificaciones();
         }
-        refrescoAlertas.iniciar(); // Iniciar timer de refresco de 30s
+        refrescoAlertas.iniciar();
     }
 
     @Override
     public void onPause() {
-        refrescoAlertas.detener(); // Pausar timer al salir de pantalla
+        refrescoAlertas.detener();
         super.onPause();
     }
 
-    /** Consulta asíncrona de las notificaciones del usuario mediante Retrofit. */
     private void cargarNotificaciones() {
-        String token = prefs.getString("TOKEN_JWT", "");
         binding.txtEmptyAlerts.setVisibility(View.GONE);
 
-        api.obtenerNotificaciones("JWT " + token).enqueue(new Callback<RptaObtenerNotificaciones>() {
-            @Override
-            public void onResponse(
-                    @NonNull Call<RptaObtenerNotificaciones> call,
-                    @NonNull Response<RptaObtenerNotificaciones> response
-            ) {
-                if (binding == null || !isAdded()) return;
-                binding.swipeRefreshAlerts.setRefreshing(false);
+        SupabaseIncidentRepository.INSTANCE.listarNotificaciones(
+                androidx.lifecycle.LifecycleOwnerKt.getLifecycleScope(this),
+                new ResultCallback<List<NotificacionDto>>() {
+                    @Override
+                    public void onSuccess(@NonNull List<NotificacionDto> data) {
+                        if (binding == null || !isAdded()) return;
+                        binding.swipeRefreshAlerts.setRefreshing(false);
 
-                // Manejo de token vencido
-                if (response.code() == 401) {
-                    SesionHelper.cerrarSesionPorVencimiento(requireContext());
-                    return;
+                        List<NotificacionEntry> entries = new ArrayList<>();
+                        int pendientes = 0;
+
+                        for (NotificacionDto dto : data) {
+                            NotificacionEntry entry = new NotificacionEntry();
+                            entry.setId(dto.getIdStr());
+                            entry.setIdIncidente(dto.getIncidenteId());
+                            entry.setTitulo(dto.getTituloStr());
+                            entry.setMensaje(dto.getMensajeStr());
+                            entry.setLeido(dto.isLeidoBool());
+                            entry.setFecha(dto.getCreadoEnStr());
+                            entries.add(entry);
+
+                            if (!dto.isLeidoBool()) {
+                                pendientes++;
+                            }
+                        }
+
+                        adapter.actualizar(entries);
+                        binding.txtAlertsCount.setText(pendientes + " sin leer");
+
+                        boolean vacio = entries.isEmpty();
+                        binding.txtEmptyAlerts.setVisibility(vacio ? View.VISIBLE : View.GONE);
+                        binding.recyclerAlerts.setVisibility(vacio ? View.GONE : View.VISIBLE);
+
+                        binding.btnMarkAllRead.setEnabled(pendientes > 0);
+                        binding.btnMarkAllRead.setAlpha(pendientes > 0 ? 1f : 0.5f);
+
+                        if (getActivity() instanceof MainActivity) {
+                            ((MainActivity) getActivity()).actualizarContadorAlertas();
+                        }
+                    }
+
+                    @Override
+                    public void onError(@NonNull String message, boolean authExpired) {
+                        if (binding == null || !isAdded()) return;
+                        binding.swipeRefreshAlerts.setRefreshing(false);
+                        if (authExpired) {
+                            SesionHelper.cerrarSesionPorVencimiento(requireContext());
+                            return;
+                        }
+                        mostrarMensaje(message);
+                    }
                 }
-
-                if (!response.isSuccessful() || response.body() == null || response.body().getCode() != 1 || response.body().getData() == null) {
-                    mostrarMensaje("No se pudieron cargar las alertas");
-                    return;
-                }
-
-                RptaObtenerNotificaciones.Datos datos = response.body().getData();
-                adapter.actualizar(datos.getNotificaciones());
-
-                int pendientes = datos.getPendientes();
-                binding.txtAlertsCount.setText(pendientes + " sin leer");
-
-                boolean vacio = datos.getNotificaciones() == null || datos.getNotificaciones().isEmpty();
-                binding.txtEmptyAlerts.setVisibility(vacio ? View.VISIBLE : View.GONE);
-                binding.recyclerAlerts.setVisibility(vacio ? View.GONE : View.VISIBLE);
-
-                binding.btnMarkAllRead.setEnabled(pendientes > 0);
-                binding.btnMarkAllRead.setAlpha(pendientes > 0 ? 1f : 0.5f);
-
-                // Actualizar el contador de la campana en MainActivity
-                if (getActivity() instanceof MainActivity) {
-                    ((MainActivity) getActivity()).actualizarContadorAlertas();
-                }
-            }
-
-            @Override
-            public void onFailure(@NonNull Call<RptaObtenerNotificaciones> call, @NonNull Throwable t) {
-                if (binding == null || !isAdded()) return;
-                binding.swipeRefreshAlerts.setRefreshing(false);
-                mostrarMensaje("Error de conexión al consultar alertas");
-            }
-        });
+        );
     }
 
-    /** Envía petición a la API para marcar todas las notificaciones como leídas. */
     private void marcarTodasLeidas() {
-        String token = prefs.getString("TOKEN_JWT", "");
         binding.btnMarkAllRead.setEnabled(false);
 
-        api.marcarTodasNotificacionesLeidas("JWT " + token).enqueue(new Callback<RptaInsertarIncidente>() {
-            @Override
-            public void onResponse(@NonNull Call<RptaInsertarIncidente> call, @NonNull Response<RptaInsertarIncidente> response) {
-                if (binding == null || !isAdded()) return;
+        SupabaseIncidentRepository.INSTANCE.marcarTodasNotificacionesLeidas(
+                androidx.lifecycle.LifecycleOwnerKt.getLifecycleScope(this),
+                new ResultCallback<Integer>() {
+                    @Override
+                    public void onSuccess(@NonNull Integer count) {
+                        if (binding == null || !isAdded()) return;
+                        mostrarMensaje("Todas las alertas están leídas");
+                        cargarNotificaciones();
+                    }
 
-                if (response.code() == 401) {
-                    SesionHelper.cerrarSesionPorVencimiento(requireContext());
-                    return;
+                    @Override
+                    public void onError(@NonNull String message, boolean authExpired) {
+                        if (binding == null || !isAdded()) return;
+                        binding.btnMarkAllRead.setEnabled(true);
+                        if (authExpired) {
+                            SesionHelper.cerrarSesionPorVencimiento(requireContext());
+                            return;
+                        }
+                        mostrarMensaje(message);
+                    }
                 }
-
-                if (response.isSuccessful() && response.body() != null && response.body().getCode() == 1) {
-                    mostrarMensaje("Todas las alertas están leídas");
-                    cargarNotificaciones();
-                } else {
-                    binding.btnMarkAllRead.setEnabled(true);
-                    mostrarMensaje("No se pudieron marcar las alertas");
-                }
-            }
-
-            @Override
-            public void onFailure(@NonNull Call<RptaInsertarIncidente> call, @NonNull Throwable t) {
-                if (binding == null || !isAdded()) return;
-                binding.btnMarkAllRead.setEnabled(true);
-                mostrarMensaje("Error de conexión al actualizar alertas");
-            }
-        });
+        );
     }
 
-    /** Procesa el clic en una notificación: la marca como leída y abre el detalle del incidente. */
     private void abrirNotificacion(NotificacionEntry notificacion) {
-        if (notificacion.getIdIncidente() <= 0) {
+        if (notificacion.getIdIncidente() == null || notificacion.getIdIncidente().isEmpty()) {
             mostrarMensaje("Esta alerta no tiene un incidente asociado");
             return;
         }
 
-        // Si ya fue leída, navegar de inmediato
         if (notificacion.getLeida() == 1) {
             navegarAlIncidente(notificacion.getIdIncidente());
             return;
         }
 
-        String token = prefs.getString("TOKEN_JWT", "");
+        SupabaseIncidentRepository.INSTANCE.marcarNotificacionLeida(
+                notificacion.getId(),
+                androidx.lifecycle.LifecycleOwnerKt.getLifecycleScope(this),
+                new ResultCallback<Unit>() {
+                    @Override
+                    public void onSuccess(@NonNull Unit data) {
+                        if (!isAdded() || binding == null) return;
+                        cargarNotificaciones();
+                        navegarAlIncidente(notificacion.getIdIncidente());
+                    }
 
-        // Marcar individualmente como leída en la API
-        api.marcarNotificacionLeida("JWT " + token, notificacion.getId()).enqueue(new Callback<RptaInsertarIncidente>() {
-            @Override
-            public void onResponse(@NonNull Call<RptaInsertarIncidente> call, @NonNull Response<RptaInsertarIncidente> response) {
-                if (!isAdded() || binding == null) return;
-
-                if (response.code() == 401) {
-                    SesionHelper.cerrarSesionPorVencimiento(requireContext());
-                    return;
+                    @Override
+                    public void onError(@NonNull String message, boolean authExpired) {
+                        if (!isAdded() || binding == null) return;
+                        navegarAlIncidente(notificacion.getIdIncidente());
+                    }
                 }
-
-                cargarNotificaciones();
-                navegarAlIncidente(notificacion.getIdIncidente());
-            }
-
-            @Override
-            public void onFailure(@NonNull Call<RptaInsertarIncidente> call, @NonNull Throwable t) {
-                if (!isAdded() || binding == null) return;
-                navegarAlIncidente(notificacion.getIdIncidente());
-            }
-        });
+        );
     }
 
-    /** Redirige al fragmento de detalle del incidente pasando su ID por argumentos. */
-    private void navegarAlIncidente(int idIncidente) {
+    private void navegarAlIncidente(String idIncidente) {
         if (!isAdded()) return;
         Bundle args = new Bundle();
-        args.putInt("id_incidente", idIncidente);
+        args.putString("id_incidente", idIncidente);
         NavHostFragment.findNavController(this).navigate(R.id.IncidentDetailFragment, args);
     }
 

@@ -13,20 +13,13 @@ import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
-import com.example.py_damb2026ii.Interface.JCPyAnyApi;
 import com.example.py_damb2026ii.databinding.FragmentIncidentListBinding;
-import com.example.py_damb2026ii.model.RptaObtenerIncidentes;
 import com.example.py_damb2026ii.network.IncidentEntry;
 import com.example.py_damb2026ii.viewmodel.IncidentListViewModel;
 import com.google.android.material.button.MaterialButton;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import retrofit2.Call;
-import retrofit2.Callback;
-import retrofit2.Response;
-import retrofit2.Retrofit;
-import retrofit2.converter.gson.GsonConverterFactory;
 import com.example.py_damb2026ii.util.RefrescoPeriodico;
 import androidx.navigation.Navigation;
 
@@ -185,9 +178,9 @@ public class IncidentListFragment extends Fragment {
 
     /** Aplica estilos de color y borde al botón de filtro según si está seleccionado o no. */
     private void estilizar(MaterialButton b, boolean elegido) {
-        b.setBackgroundTintList(ContextCompat.getColorStateList(requireContext(), elegido ? R.color.softBlue : R.color.white));
-        b.setTextColor(ContextCompat.getColor(requireContext(), elegido ? R.color.colorPrimary : R.color.textSecondary));
-        b.setStrokeColor(ContextCompat.getColorStateList(requireContext(), elegido ? R.color.colorPrimary : R.color.softBorder));
+        b.setBackgroundTintList(ContextCompat.getColorStateList(requireContext(), elegido ? R.color.caral_green : R.color.screenBackground));
+        b.setTextColor(ContextCompat.getColor(requireContext(), elegido ? android.R.color.white : R.color.caral_green));
+        b.setStrokeColor(ContextCompat.getColorStateList(requireContext(), R.color.caral_green));
         b.setStrokeWidth(elegido ? 2 : 1);
     }
 
@@ -252,7 +245,7 @@ public class IncidentListFragment extends Fragment {
                 token,
                 userCacheId,
                 (syncedCount, extraMsg) -> {
-                    if (isAdded() && binding != null) {
+                    if (isAdded() && binding != null && syncedCount > 0) {
                         String text = "Se enviaron " + syncedCount + " incidentes pendientes" + (extraMsg != null ? extraMsg : "");
                         com.google.android.material.snackbar.Snackbar.make(binding.getRoot(), text, com.google.android.material.snackbar.Snackbar.LENGTH_LONG).show();
                         viewModel.cargarIncidentes(token, userCacheId);

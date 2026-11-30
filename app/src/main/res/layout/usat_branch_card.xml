@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-
 <com.google.android.material.card.MaterialCardView
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -9,10 +8,10 @@
     android:layout_marginEnd="8dp"
     android:layout_marginTop="4dp"
     android:layout_marginBottom="12dp"
-    app:cardBackgroundColor="@android:color/white"
+    app:cardBackgroundColor="@color/screenBackground"
     app:cardCornerRadius="18dp"
     app:cardElevation="2dp"
-    app:strokeColor="#D9E6EE"
+    app:strokeColor="@color/softBorder"
     app:strokeWidth="1dp">
 
     <LinearLayout

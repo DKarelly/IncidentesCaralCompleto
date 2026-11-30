@@ -22,9 +22,9 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Administrador"
-            android:textColor="#4E7D9A"
+            android:textColor="@color/caral_green"
             android:textSize="11sp"
-            android:background="#E4F0F6"
+            android:background="@color/caral_soft_green"
             android:paddingHorizontal="12dp"
             android:paddingVertical="5dp" />
 
@@ -47,16 +47,30 @@
             android:textColor="@color/textSecondary"
             android:textSize="13sp" />
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_export_pdf"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="12dp"
+            android:text="Exportar PDF"
+            android:textAllCaps="false"
+            android:textColor="@android:color/white"
+            android:visibility="gone"
+            app:backgroundTint="@color/caral_green"
+            app:cornerRadius="14dp"
+            app:icon="@drawable/ic_chart_simple"
+            app:iconTint="@android:color/white" />
+
         <!-- FILTROS -->
 
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            app:cardBackgroundColor="@android:color/white"
+            app:cardBackgroundColor="@color/softCard"
             app:cardCornerRadius="16dp"
             app:cardElevation="1dp"
-            app:strokeColor="#E1EAF0"
+            app:strokeColor="@color/softBorder"
             app:strokeWidth="1dp">
 
             <LinearLayout
@@ -89,9 +103,9 @@
                         android:text="Desde"
                         android:textSize="11sp"
                         android:textAllCaps="false"
-                        android:textColor="#4E7D9A"
+                        android:textColor="@color/caral_green"
                         app:cornerRadius="10dp"
-                        app:strokeColor="#D9E6EE"
+                        app:strokeColor="@color/softBorder"
                         android:insetTop="0dp"
                         android:insetBottom="0dp" />
 
@@ -105,9 +119,9 @@
                         android:text="Hasta"
                         android:textSize="11sp"
                         android:textAllCaps="false"
-                        android:textColor="#4E7D9A"
+                        android:textColor="@color/caral_green"
                         app:cornerRadius="10dp"
-                        app:strokeColor="#D9E6EE"
+                        app:strokeColor="@color/softBorder"
                         android:insetTop="0dp"
                         android:insetBottom="0dp" />
 
@@ -126,7 +140,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="48dp"
                     android:layout_marginTop="3dp"
-                    android:backgroundTint="#B8CCD8" />
+                    android:backgroundTint="@color/softBorder" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_aplicar_filtros"
@@ -136,7 +150,7 @@
                     android:text="Aplicar filtros"
                     android:textAllCaps="false"
                     android:textColor="@android:color/white"
-                    android:backgroundTint="#4E7D9A"
+                    android:backgroundTint="@color/caral_green"
                     app:cornerRadius="12dp"
                     android:insetTop="0dp"
                     android:insetBottom="0dp" />
@@ -171,7 +185,7 @@
                 android:layout_height="105dp"
                 android:layout_weight="1"
                 android:layout_marginEnd="4dp"
-                app:cardBackgroundColor="#E5F0F5"
+                app:cardBackgroundColor="@color/caral_soft_green"
                 app:cardCornerRadius="20dp"
                 app:cardElevation="0dp">
 
@@ -186,7 +200,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="0"
-                        android:textColor="#4E7D9A"
+                        android:textColor="@color/caral_green"
                         android:textSize="27sp"
                         android:textStyle="bold" />
 
@@ -194,7 +208,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Abiertos"
-                        android:textColor="#25465C"
+                        android:textColor="@color/textPrimary"
                         android:textSize="12sp"
                         android:textStyle="bold" />
 
@@ -202,7 +216,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Incidentes"
-                        android:textColor="#71869A"
+                        android:textColor="@color/textSecondary"
                         android:textSize="10sp" />
 
                 </LinearLayout>
@@ -216,7 +230,7 @@
                 android:layout_height="105dp"
                 android:layout_weight="1"
                 android:layout_marginHorizontal="4dp"
-                app:cardBackgroundColor="#E3F0E9"
+                app:cardBackgroundColor="@color/softSuccess"
                 app:cardCornerRadius="20dp"
                 app:cardElevation="0dp">
 
@@ -231,7 +245,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="0"
-                        android:textColor="#579879"
+                        android:textColor="@color/textSuccess"
                         android:textSize="27sp"
                         android:textStyle="bold" />
 
@@ -239,7 +253,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Resueltos"
-                        android:textColor="#25465C"
+                        android:textColor="@color/textPrimary"
                         android:textSize="12sp"
                         android:textStyle="bold" />
 
@@ -247,7 +261,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="hoy"
-                        android:textColor="#71869A"
+                        android:textColor="@color/textSecondary"
                         android:textSize="10sp" />
 
                 </LinearLayout>
@@ -261,7 +275,7 @@
                 android:layout_height="105dp"
                 android:layout_weight="1"
                 android:layout_marginStart="4dp"
-                app:cardBackgroundColor="#F6E1DE"
+                app:cardBackgroundColor="@color/softDanger"
                 app:cardCornerRadius="20dp"
                 app:cardElevation="0dp">
 
@@ -276,7 +290,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="0"
-                        android:textColor="#D27670"
+                        android:textColor="@color/textDanger"
                         android:textSize="27sp"
                         android:textStyle="bold" />
 
@@ -284,15 +298,15 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="SLA"
-                        android:textColor="#25465C"
+                        android:textColor="@color/textPrimary"
                         android:textSize="12sp"
                         android:textStyle="bold" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Incumplidos"
-                        android:textColor="#71869A"
+                        android:text="Prom. resolución"
+                        android:textColor="@color/textSecondary"
                         android:textSize="10sp" />
 
                 </LinearLayout>
@@ -307,10 +321,10 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="15dp"
-            app:cardBackgroundColor="@android:color/white"
+            app:cardBackgroundColor="@color/softCard"
             app:cardCornerRadius="20dp"
             app:cardElevation="1dp"
-            app:strokeColor="#E1EAF0"
+            app:strokeColor="@color/softBorder"
             app:strokeWidth="1dp">
 
             <LinearLayout
@@ -342,7 +356,7 @@
                         android:textAllCaps="false"
                         android:textSize="10sp"
                         android:textColor="@android:color/white"
-                        android:backgroundTint="#4E7D9A"
+                        android:backgroundTint="@color/caral_green"
                         app:cornerRadius="18dp"
                         android:insetTop="0dp"
                         android:insetBottom="0dp" />
@@ -355,8 +369,8 @@
                         android:text="Estado"
                         android:textAllCaps="false"
                         android:textSize="10sp"
-                        android:textColor="#4E7D9A"
-                        android:backgroundTint="#E7F2F8"
+                        android:textColor="@color/caral_green"
+                        android:backgroundTint="@color/caral_soft_green"
                         app:cornerRadius="18dp"
                         android:insetTop="0dp"
                         android:insetBottom="0dp" />
@@ -408,10 +422,10 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="15dp"
             android:layout_marginBottom="20dp"
-            app:cardBackgroundColor="@android:color/white"
+            app:cardBackgroundColor="@color/softCard"
             app:cardCornerRadius="20dp"
             app:cardElevation="1dp"
-            app:strokeColor="#E1EAF0"
+            app:strokeColor="@color/softBorder"
             app:strokeWidth="1dp">
 
             <LinearLayout
@@ -439,11 +453,11 @@
                         android:id="@+id/txt_total_resueltos_semana"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:background="#E3F0E9"
+                        android:background="@color/softSuccess"
                         android:paddingHorizontal="10dp"
                         android:paddingVertical="5dp"
                         android:text="0 total"
-                        android:textColor="#579879"
+                        android:textColor="@color/textSuccess"
                         android:textSize="11sp"
                         android:textStyle="bold" />
 
@@ -456,6 +470,81 @@
                     android:layout_marginTop="15dp"
                     android:orientation="horizontal"
                     android:gravity="bottom|center_horizontal" />
+
+            </LinearLayout>
+
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- RENDIMIENTO DE TÉCNICOS -->
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="5dp"
+            android:layout_marginBottom="25dp"
+            app:cardBackgroundColor="@color/softCard"
+            app:cardCornerRadius="20dp"
+            app:cardElevation="1dp"
+            app:strokeColor="@color/softBorder"
+            app:strokeWidth="1dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="15dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Rendimiento de técnicos"
+                        android:textColor="@color/textPrimary"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <com.google.android.material.button.MaterialButtonToggleGroup
+                        android:id="@+id/toggle_tecnicos"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        app:singleSelection="true"
+                        app:checkedButton="@+id/btn_tecnicos_top">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_tecnicos_top"
+                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="35dp"
+                            android:text="Top Técnicos"
+                            android:textAllCaps="false"
+                            android:textSize="10sp"
+                            app:cornerRadius="18dp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_tecnicos_menor"
+                            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="35dp"
+                            android:text="Menor Resolución"
+                            android:textAllCaps="false"
+                            android:textSize="10sp"
+                            app:cornerRadius="18dp" />
+
+                    </com.google.android.material.button.MaterialButtonToggleGroup>
+
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/layout_rendimiento_tecnicos"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:orientation="vertical" />
 
             </LinearLayout>
 

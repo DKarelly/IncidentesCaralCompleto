@@ -15,10 +15,10 @@ import android.view.ViewGroup;
 import androidx.annotation.NonNull;
 import androidx.fragment.app.Fragment;
 
-import com.example.py_damb2026ii.Interface.JCPyAnyApi;
 import com.example.py_damb2026ii.databinding.FragmentMapBinding;
-import com.example.py_damb2026ii.model.RptaObtenerSucursales;
 import com.example.py_damb2026ii.network.SucursalEntry;
+import com.example.py_damb2026ii.repository.IncidenteDto;
+import com.example.py_damb2026ii.repository.SucursalDto;
 
 import com.google.android.gms.maps.CameraUpdateFactory;
 import com.google.android.gms.maps.GoogleMap;
@@ -38,13 +38,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-import retrofit2.Call;
-import retrofit2.Callback;
-import retrofit2.Response;
-import retrofit2.Retrofit;
-import retrofit2.converter.gson.GsonConverterFactory;
-
-import com.example.py_damb2026ii.model.RptaObtenerIncidentes;
 import com.example.py_damb2026ii.network.IncidentEntry;
 import android.widget.FrameLayout;
 import androidx.navigation.fragment.NavHostFragment;
@@ -52,9 +45,12 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 
-import com.example.py_damb2026ii.model.RptaObtenerUbicacionesTecnicos;
 import com.example.py_damb2026ii.network.UbicacionTecnicoEntry;
+import com.example.py_damb2026ii.repository.ResultCallback;
+import com.example.py_damb2026ii.repository.SupabaseIncidentRepository;
+import com.example.py_damb2026ii.repository.UbicacionTecnicoDto;
 import com.example.py_damb2026ii.util.RefrescoPeriodico;
+import com.example.py_damb2026ii.util.SesionHelper;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.TimeZone;
@@ -118,10 +114,10 @@ public class MapFragment extends Fragment implements OnMapReadyCallback {
 
         sharedPref = requireActivity().getSharedPreferences("USAT_SP", Context.MODE_PRIVATE);
 
-        // SEGURIDAD: Comprobar permiso de Administrador para ver el mapa
-        String rolActual = sharedPref.getString("USER_ROLE", "").trim();
+        // SEGURIDAD: Comprobar sesion activa para ver el mapa
+        boolean esPermitido = !sharedPref.getString("TOKEN_JWT", "").isEmpty();
 
-        if (!"Administrador".equalsIgnoreCase(rolActual)) {
+        if (!esPermitido) {
             FrameLayout pantallaBloqueada = new FrameLayout(requireContext());
             pantallaBloqueada.post(() -> {
                 if (!isAdded()) return;
@@ -219,65 +215,30 @@ public class MapFragment extends Fragment implements OnMapReadyCallback {
     }
 
     private void cargarSucursales() {
+        SupabaseIncidentRepository.INSTANCE.listarSucursales(
+                androidx.lifecycle.LifecycleOwnerKt.getLifecycleScope(this),
+                new ResultCallback<List<SucursalDto>>() {
+                    @Override
+                    public void onSuccess(@NonNull List<SucursalDto> data) {
+                        if (binding == null || mMap == null) return;
+                        listaSucursales.clear();
+                        for (SucursalDto dto : data) {
+                            listaSucursales.add(new SucursalEntry(dto.getId(), dto.getNombre(), dto.getDireccion(), dto.getLat(), dto.getLng(), null));
+                        }
+                        filtrarSucursales("");
+                    }
 
-        String token = sharedPref.getString("TOKEN_JWT", "");
-
-        Retrofit retrofit = new Retrofit.Builder()
-                .baseUrl(getString(R.string.dominioWS))
-                .addConverterFactory(GsonConverterFactory.create())
-                .build();
-
-        JCPyAnyApi api = retrofit.create(JCPyAnyApi.class);
-
-        Call<RptaObtenerSucursales> call =
-                api.obtenerSucursales("JWT " + token);
-
-        call.enqueue(new Callback<RptaObtenerSucursales>() {
-
-            @Override
-            public void onResponse(
-                    @NonNull Call<RptaObtenerSucursales> call,
-                    @NonNull Response<RptaObtenerSucursales> response) {
-
-                if (binding == null || mMap == null) return;
-
-                if (response.code() == 401) {
-                    com.example.py_damb2026ii.util.SesionHelper.cerrarSesionPorVencimiento(requireContext());
-                    return;
+                    @Override
+                    public void onError(@NonNull String message, boolean authExpired) {
+                        if (binding == null || mMap == null) return;
+                        if (authExpired) {
+                            SesionHelper.cerrarSesionPorVencimiento(requireContext());
+                            return;
+                        }
+                        mostrarMensaje(message);
+                    }
                 }
-
-                if (!response.isSuccessful()) {
-                    mostrarMensaje(
-                            "Error al cargar sucursales: " + response.code()
-                    );
-                    return;
-                }
-
-                RptaObtenerSucursales rpta = response.body();
-
-                if (rpta != null && rpta.getCode() == 1
-                        && rpta.getData() != null) {
-
-                    listaSucursales.clear();
-                    listaSucursales.addAll(rpta.getData());
-
-                    filtrarSucursales("");
-
-                } else {
-                    mostrarMensaje("No se encontraron sucursales.");
-                }
-            }
-
-            @Override
-            public void onFailure(
-                    @NonNull Call<RptaObtenerSucursales> call,
-                    @NonNull Throwable t) {
-
-                if (binding != null) {
-                    mostrarMensaje("Error de conexión: " + t.getMessage());
-                }
-            }
-        });
+        );
     }
 
 
@@ -286,108 +247,64 @@ public class MapFragment extends Fragment implements OnMapReadyCallback {
 // ==========================================
 
     private void cargarUbicacionesTecnicos() {
-
         if (!isAdded() || binding == null || mMap == null) {
             return;
         }
 
-        String token = sharedPref.getString("TOKEN_JWT", "");
-
-        Retrofit retrofit = new Retrofit.Builder()
-                .baseUrl(getString(R.string.dominioWS))
-                .addConverterFactory(GsonConverterFactory.create())
-                .build();
-
-        JCPyAnyApi api = retrofit.create(JCPyAnyApi.class);
-
-        api.obtenerUbicacionesTecnicos("JWT " + token)
-                .enqueue(new Callback<RptaObtenerUbicacionesTecnicos>() {
-
+        SupabaseIncidentRepository.INSTANCE.listarUbicacionesTecnicos(
+                androidx.lifecycle.LifecycleOwnerKt.getLifecycleScope(this),
+                new ResultCallback<List<UbicacionTecnicoDto>>() {
                     @Override
-                    public void onResponse(
-                            @NonNull Call<RptaObtenerUbicacionesTecnicos> call,
-                            @NonNull Response<RptaObtenerUbicacionesTecnicos> response) {
-
-                        if (!isAdded() || binding == null || mMap == null) {
-                            return;
-                        }
-
-                        if (response.code() == 401) {
-                            com.example.py_damb2026ii.util.SesionHelper.cerrarSesionPorVencimiento(requireContext());
-                            return;
-                        }
-
-                        if (!response.isSuccessful()) {
-                            Log.e("MAPA_TECNICOS",
-                                    "Error HTTP: " + response.code());
-                            return;
-                        }
-
-                        RptaObtenerUbicacionesTecnicos rpta =
-                                response.body();
-
-                        if (rpta == null || rpta.getCode() != 1) {
-                            Log.e("MAPA_TECNICOS",
-                                    "Respuesta incorrecta del servidor");
-                            return;
-                        }
+                    public void onSuccess(@NonNull List<UbicacionTecnicoDto> data) {
+                        if (!isAdded() || binding == null || mMap == null) return;
 
                         listaUbicacionesTecnicos.clear();
-
-                        if (rpta.getData() != null) {
-                            listaUbicacionesTecnicos.addAll(
-                                    rpta.getData()
-                            );
+                        for (UbicacionTecnicoDto dto : data) {
+                            UbicacionTecnicoEntry entry = new UbicacionTecnicoEntry();
+                            entry.tecnico = dto.getTecnicoNombre();
+                            entry.incidente = dto.getIncidenteTitulo();
+                            entry.sucursal = dto.getSucursalNombre();
+                            entry.latitud = String.valueOf(dto.getLatitud());
+                            entry.longitud = String.valueOf(dto.getLongitud());
+                            entry.precision_m = dto.getPrecisionM() != null ? String.valueOf(dto.getPrecisionM()) : "0";
+                            entry.fecha_actualizacion = dto.getFechaActualizacion();
+                            listaUbicacionesTecnicos.add(entry);
                         }
 
                         dibujarMarcadoresTecnicos();
 
-                        // Actualizar la tarjeta si habia un tecnico seleccionado
                         if (tecnicoSeleccionado != null) {
-
                             UbicacionTecnicoEntry actualizado = null;
-
-                            for (UbicacionTecnicoEntry item :
-                                    listaUbicacionesTecnicos) {
-
-                                if (item.id_tecnico ==
-                                        tecnicoSeleccionado.id_tecnico) {
-
+                            for (UbicacionTecnicoEntry item : listaUbicacionesTecnicos) {
+                                if (item.tecnico != null && item.tecnico.equals(tecnicoSeleccionado.tecnico)) {
                                     actualizado = item;
                                     break;
                                 }
                             }
-
                             if (actualizado != null) {
-
                                 tecnicoSeleccionado = actualizado;
                                 actualizarTarjetaTecnico();
-
                             } else {
-
                                 tecnicoSeleccionado = null;
                                 marcadorTecnicoSeleccionado = null;
-
-                                mostrarMensaje(
-                                        "La ubicación del técnico ya no está disponible."
-                                );
+                                mostrarMensaje("La ubicación del técnico ya no está disponible.");
                             }
                         }
 
-                        Log.d("MAPA_TECNICOS",
-                                "Tecnicos encontrados: "
-                                        + listaUbicacionesTecnicos.size());
+                        Log.d("MAPA_TECNICOS", "Tecnicos encontrados: " + listaUbicacionesTecnicos.size());
                     }
 
                     @Override
-                    public void onFailure(
-                            @NonNull Call<RptaObtenerUbicacionesTecnicos> call,
-                            @NonNull Throwable t) {
-
-                        Log.e("MAPA_TECNICOS",
-                                "Error de conexión", t);
+                    public void onError(@NonNull String message, boolean authExpired) {
+                        if (!isAdded() || binding == null || mMap == null) return;
+                        if (authExpired) {
+                            SesionHelper.cerrarSesionPorVencimiento(requireContext());
+                            return;
+                        }
+                        Log.e("MAPA_TECNICOS", "Error cargando ubicaciones: " + message);
                     }
-                });
+                }
+        );
     }
 
 
@@ -449,8 +366,8 @@ public class MapFragment extends Fragment implements OnMapReadyCallback {
 
                     // Mantener seleccionado al mismo tecnico
                     if (tecnicoSeleccionado != null &&
-                            tecnicoSeleccionado.id_tecnico ==
-                                    tecnico.id_tecnico) {
+                            tecnicoSeleccionado.tecnico != null &&
+                            tecnicoSeleccionado.tecnico.equals(tecnico.tecnico)) {
 
                         marcadorTecnicoSeleccionado = marker;
 
@@ -839,69 +756,43 @@ public class MapFragment extends Fragment implements OnMapReadyCallback {
 
 
     private void cargarIncidentes() {
-
         incidentesCargados = false;
-
-        String token = sharedPref.getString("TOKEN_JWT", "");
-
-        Retrofit retrofit = new Retrofit.Builder()
-                .baseUrl(getString(R.string.dominioWS))
-                .addConverterFactory(GsonConverterFactory.create())
-                .build();
-
-        JCPyAnyApi api = retrofit.create(JCPyAnyApi.class);
-
-        api.obtenerIncidentes("JWT " + token)
-                .enqueue(new Callback<RptaObtenerIncidentes>() {
-
+        SupabaseIncidentRepository.INSTANCE.listarIncidentes(
+                androidx.lifecycle.LifecycleOwnerKt.getLifecycleScope(this),
+                new ResultCallback<List<IncidenteDto>>() {
                     @Override
-                    public void onResponse(
-                            @NonNull Call<RptaObtenerIncidentes> call,
-                            @NonNull Response<RptaObtenerIncidentes> response) {
-
+                    public void onSuccess(@NonNull List<IncidenteDto> data) {
                         if (!isAdded() || binding == null) return;
-
-                        if (response.code() == 401) {
-                            com.example.py_damb2026ii.util.SesionHelper.cerrarSesionPorVencimiento(requireContext());
-                            return;
-                        }
-
-                        RptaObtenerIncidentes rpta = response.body();
-
-                        if (!response.isSuccessful()
-                                || rpta == null
-                                || rpta.getCode() != 1
-                                || rpta.getData() == null) {
-
-                            incidentesCargados = false;
-                            actualizarContadorSucursal();
-                            mostrarMensaje(
-                                    "No se pudieron consultar los incidentes");
-                            return;
-                        }
-
                         listaIncidentes.clear();
-                        listaIncidentes.addAll(rpta.getData());
-
+                        for (IncidenteDto dto : data) {
+                            IncidentEntry ie = new IncidentEntry();
+                            ie.id = dto.getId();
+                            ie.codigo = dto.getCodigo();
+                            ie.titulo = dto.getTitulo();
+                            ie.descripcion = dto.getDescripcion();
+                            ie.prioridad = dto.getPrioridad();
+                            ie.estado = dto.getEstado();
+                            ie.id_sucursal = dto.getSucursalId();
+                            listaIncidentes.add(ie);
+                        }
                         incidentesCargados = true;
-
                         actualizarContadorSucursal();
                     }
 
                     @Override
-                    public void onFailure(
-                            @NonNull Call<RptaObtenerIncidentes> call,
-                            @NonNull Throwable throwable) {
-
+                    public void onError(@NonNull String message, boolean authExpired) {
                         if (!isAdded() || binding == null) return;
-
-                        incidentesCargados = false;
+                        incidentesCargados = true;
+                        listaIncidentes.clear();
                         actualizarContadorSucursal();
-
-                        mostrarMensaje(
-                                "No se pudo conectar para consultar incidentes");
+                        if (authExpired) {
+                            SesionHelper.cerrarSesionPorVencimiento(requireContext());
+                            return;
+                        }
+                        Log.w("MAPA_INCIDENTES", "No se pudieron cargar los incidentes: " + message);
                     }
-                });
+                }
+        );
     }
 
 
@@ -934,7 +825,7 @@ public class MapFragment extends Fragment implements OnMapReadyCallback {
 
             if (incidente == null) continue;
 
-            if (incidente.id_sucursal != sucursalSeleccionada.id) {
+            if (incidente.id_sucursal == null || !incidente.id_sucursal.equals(String.valueOf(sucursalSeleccionada.id))) {
                 continue;
             }
 
