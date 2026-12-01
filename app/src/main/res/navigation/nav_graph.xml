@@ -69,9 +69,31 @@
         tools:layout="@layout/fragment_map" />
 
     <fragment
+        android:id="@+id/MachineryFragment"
+        android:name="com.example.py_damb2026ii.MachineryFragment"
+        android:label="Maquinaria"
+        tools:layout="@layout/fragment_machinery" />
+
+    <fragment
         android:id="@+id/AlertsFragment"
         android:name="com.example.py_damb2026ii.AlertsFragment"
         android:label="Alertas"
         tools:layout="@layout/fragment_alerts" />
+
+    <fragment
+        android:id="@+id/MaintenanceDetailFragment"
+        android:name="com.example.py_damb2026ii.MaintenanceDetailFragment"
+        android:label="Detalle de Mantenimiento"
+        tools:layout="@layout/fragment_maintenance_detail">
+        <argument
+            android:name="mantenimiento_id"
+            app:argType="string" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/AddMaintenanceFragment"
+        android:name="com.example.py_damb2026ii.AddMaintenanceFragment"
+        android:label="Registrar Mantenimiento"
+        tools:layout="@layout/fragment_add_maintenance" />
 
 </navigation>

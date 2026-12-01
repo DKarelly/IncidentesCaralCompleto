@@ -304,6 +304,27 @@ data class CategoriaEmpresaDto(
     override fun toString(): String = nombre
 }
 
+@Serializable
+data class MantenimientoDto(
+    val id: String = "",
+    @SerialName("empresa_id") val empresaId: String = "",
+    @SerialName("sucursal_id") val sucursalId: String = "",
+    @SerialName("activo_id") val activoId: String = "",
+    @SerialName("tecnico_id") val tecnicoId: String? = null,
+    val descripcion: String = "",
+    val estado: String = "PENDIENTE",
+    @SerialName("fecha_registro") val fechaRegistro: String = "",
+    @SerialName("inicio_programado") val inicioProgramado: String? = null,
+    @SerialName("fin_programado") val finProgramado: String? = null,
+    @SerialName("sla_minutos") val slaMinutos: Int? = null,
+    @SerialName("inicio_real") val inicioReal: String? = null,
+    @SerialName("fin_real") val finReal: String? = null,
+    @SerialName("detalle_cierre") val detalleCierre: String? = null
+) {
+    val codigo: String
+        get() = "MANT-" + id.take(8).uppercase()
+}
+
 interface IncidentCallback {
     fun onSuccess(incidenteId: String)
     fun onError(message: String)
@@ -1154,6 +1175,129 @@ object SupabaseIncidentRepository {
                 e.printStackTrace()
                 val msg = e.message ?: "Error al crear usuario"
                 withContext(Dispatchers.Main) { callback.onError(msg, false) }
+            }
+        }
+    }
+
+    fun listarMantenimientos(scope: CoroutineScope = CoroutineScope(Dispatchers.IO), callback: ResultCallback<List<MantenimientoDto>>) {
+        scope.launch(Dispatchers.IO) {
+            try {
+                val postgrest = SupabaseClientProvider.client.postgrest
+                val result = postgrest["inc_mantenimientos"].select {
+                    order("fecha_registro", Order.DESCENDING)
+                }.decodeList<MantenimientoDto>()
+                withContext(Dispatchers.Main) {
+                    callback.onSuccess(result)
+                }
+            } catch (e: RestException) {
+                e.printStackTrace()
+                val authExpired = e.response.status.value == 401
+                val msg = e.error ?: e.description ?: e.message ?: "Error al listar mantenimientos"
+                withContext(Dispatchers.Main) { callback.onError(msg, authExpired) }
+            } catch (e: Exception) {
+                e.printStackTrace()
+                withContext(Dispatchers.Main) { callback.onError("Error de red: ${e.message}", false) }
+            }
+        }
+    }
+
+    fun avanzarMantenimiento(
+        mantenimientoId: String,
+        accion: String,
+        detalle: String?,
+        scope: CoroutineScope = CoroutineScope(Dispatchers.IO),
+        callback: ResultCallback<Unit>
+    ) {
+        scope.launch(Dispatchers.IO) {
+            try {
+                val postgrest = SupabaseClientProvider.client.postgrest
+                val params = mutableMapOf<String, String>(
+                    "p_mantenimiento_id" to mantenimientoId,
+                    "p_accion" to accion
+                )
+                if (!detalle.isNullOrEmpty()) {
+                    params["p_detalle"] = detalle
+                }
+                postgrest.rpc("inc_avanzar_mantenimiento", params)
+                withContext(Dispatchers.Main) {
+                    callback.onSuccess(Unit)
+                }
+            } catch (e: RestException) {
+                e.printStackTrace()
+                val authExpired = e.response.status.value == 401
+                val msg = e.error ?: e.description ?: e.message ?: "Error al actualizar mantenimiento"
+                withContext(Dispatchers.Main) { callback.onError(msg, authExpired) }
+            } catch (e: Exception) {
+                e.printStackTrace()
+                withContext(Dispatchers.Main) { callback.onError("Error de red: ${e.message}", false) }
+            }
+        }
+    }
+
+    fun programarMantenimiento(
+        activoId: String,
+        descripcion: String,
+        inicio: String,
+        fin: String,
+        slaMinutos: Int,
+        tecnicoId: String,
+        scope: CoroutineScope = CoroutineScope(Dispatchers.IO),
+        callback: ResultCallback<String>
+    ) {
+        scope.launch(Dispatchers.IO) {
+            try {
+                val postgrest = SupabaseClientProvider.client.postgrest
+                val params = mapOf(
+                    "p_activo_id" to activoId,
+                    "p_descripcion" to descripcion,
+                    "p_inicio" to inicio,
+                    "p_fin" to fin,
+                    "p_sla_minutos" to slaMinutos.toString(),
+                    "p_tecnico_id" to tecnicoId
+                )
+                val result = postgrest.rpc("inc_programar_mantenimiento", params)
+                val mantId = result.data.trim('"').trim()
+                withContext(Dispatchers.Main) {
+                    callback.onSuccess(mantId)
+                }
+            } catch (e: RestException) {
+                e.printStackTrace()
+                val authExpired = e.response.status.value == 401
+                val msg = e.error ?: e.description ?: e.message ?: "Error al programar mantenimiento"
+                withContext(Dispatchers.Main) { callback.onError(msg, authExpired) }
+            } catch (e: Exception) {
+                e.printStackTrace()
+                withContext(Dispatchers.Main) { callback.onError("Error de red: ${e.message}", false) }
+            }
+        }
+    }
+
+    fun iniciarMantenimientoMovil(
+        codigoQr: String,
+        descripcion: String,
+        scope: CoroutineScope = CoroutineScope(Dispatchers.IO),
+        callback: ResultCallback<String>
+    ) {
+        scope.launch(Dispatchers.IO) {
+            try {
+                val postgrest = SupabaseClientProvider.client.postgrest
+                val params = mapOf(
+                    "p_codigo_qr" to codigoQr,
+                    "p_descripcion" to descripcion
+                )
+                val result = postgrest.rpc("inc_iniciar_mantenimiento_movil", params)
+                val mantId = result.data.trim('"').trim()
+                withContext(Dispatchers.Main) {
+                    callback.onSuccess(mantId)
+                }
+            } catch (e: RestException) {
+                e.printStackTrace()
+                val authExpired = e.response.status.value == 401
+                val msg = e.error ?: e.description ?: e.message ?: "Error al iniciar mantenimiento"
+                withContext(Dispatchers.Main) { callback.onError(msg, authExpired) }
+            } catch (e: Exception) {
+                e.printStackTrace()
+                withContext(Dispatchers.Main) { callback.onError("Error de red: ${e.message}", false) }
             }
         }
     }

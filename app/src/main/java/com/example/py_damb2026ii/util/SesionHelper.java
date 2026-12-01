@@ -32,12 +32,20 @@ public class SesionHelper {
     public static void cerrarSesionPorVencimiento(Context ctx) {
         if (ctx == null) return;
 
+        SharedPreferences prefs = ctx.getSharedPreferences("USAT_SP", Context.MODE_PRIVATE);
+        long sessionStart = prefs.getLong("SESSION_START", 0L);
+        long thirtyDays = 30L * 24L * 60L * 60L * 1000L;
+        long now = System.currentTimeMillis();
+
+        // Si no han pasado 30 días, NUNCA cierres sesión por un 401 transitorio o de red tras suspensión/bloqueo de pantalla!
+        if (sessionStart > 0 && (now - sessionStart) < thirtyDays) {
+            return;
+        }
+
         // No cerrar sesión si el dispositivo está offline (evita falsos 401 tras suspensión o reinicio)
         if (!isNetworkAvailable(ctx)) {
             return;
         }
-
-        SharedPreferences prefs = ctx.getSharedPreferences("USAT_SP", Context.MODE_PRIVATE);
 
         SupabaseAuthRepository.INSTANCE.logout();
 

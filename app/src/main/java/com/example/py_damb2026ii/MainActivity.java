@@ -107,13 +107,15 @@ public class MainActivity extends AppCompatActivity {
         navController = host.getNavController();
         String rol = prefs.getString("USER_ROLE", "").trim();
         boolean esAdmin = RolHelper.esAdmin(this);
-        boolean puedeGestionar = prefs.getBoolean("PUEDE_GESTIONAR_INCIDENTES", false) || RolHelper.esTecnico(this);
-        boolean mostrarMapa = esAdmin || puedeGestionar || RolHelper.esTecnico(this);
+        boolean esTecnico = RolHelper.esTecnico(this);
+        boolean puedeGestionar = prefs.getBoolean("PUEDE_GESTIONAR_INCIDENTES", false) || esTecnico;
+        boolean mostrarMapa = esAdmin || puedeGestionar || esTecnico;
         boolean mostrarGestion = esAdmin || puedeGestionar;
+        boolean mostrarReportes = esAdmin && !esTecnico;
 
-        binding.navReports.setVisibility(View.VISIBLE);
-        binding.navReports.setEnabled(true);
-        binding.navReports.setClickable(true);
+        binding.navReports.setVisibility(mostrarReportes ? View.VISIBLE : View.GONE);
+        binding.navReports.setEnabled(mostrarReportes);
+        binding.navReports.setClickable(mostrarReportes);
 
         binding.navMap.setVisibility(mostrarMapa ? View.VISIBLE : View.GONE);
         binding.navManagement.setVisibility(mostrarGestion ? View.VISIBLE : View.GONE);
@@ -122,7 +124,7 @@ public class MainActivity extends AppCompatActivity {
 
         appBarConfiguration = new AppBarConfiguration.Builder(
                 R.id.IncidentListFragment, R.id.MapFragment, R.id.AlertsFragment,
-                R.id.AdminReportsFragment, R.id.ProfileFragment, R.id.BranchListFragment
+                R.id.AdminReportsFragment, R.id.ProfileFragment, R.id.BranchListFragment, R.id.MachineryFragment
         ).build();
 
         NavigationUI.setupActionBarWithNavController(this, navController, appBarConfiguration);
@@ -164,6 +166,17 @@ public class MainActivity extends AppCompatActivity {
                 } catch (Exception ignored) {}
             }
         });
+        binding.navMachinery.setOnClickListener(v -> {
+            try {
+                if (navController.getCurrentDestination() != null && navController.getCurrentDestination().getId() != R.id.MachineryFragment) {
+                    navController.navigate(R.id.MachineryFragment);
+                }
+            } catch (Exception e) {
+                try {
+                    navController.navigate(R.id.MachineryFragment);
+                } catch (Exception ignored) {}
+            }
+        });
         binding.navProfile.setOnClickListener(v -> abrirPerfil());
 
         binding.fab.setOnClickListener(v -> navController.navigate(R.id.AddIncidentFragment));
@@ -177,18 +190,20 @@ public class MainActivity extends AppCompatActivity {
             boolean enMapa = id == R.id.MapFragment;
             boolean enGestion = id == R.id.BranchListFragment;
             boolean enReportes = id == R.id.AdminReportsFragment;
+            boolean enMaquinaria = id == R.id.MachineryFragment;
 
             resaltarBotonNav(binding.navIncidents, enListado);
             resaltarBotonNav(binding.navMap, enMapa);
             resaltarBotonNav(binding.navManagement, enGestion);
             resaltarBotonNav(binding.navReports, enReportes);
+            resaltarBotonNav(binding.navMachinery, enMaquinaria);
             resaltarBotonNav(binding.navProfile, enPerfil);
 
-            binding.toolbar.setVisibility((enListado || enMapa || enGestion || enAlertas || enReportes) ? View.GONE : View.VISIBLE);
+            binding.toolbar.setVisibility((enListado || enMapa || enGestion || enAlertas || enReportes || enMaquinaria) ? View.GONE : View.VISIBLE);
             binding.bottomBar.setVisibility(View.VISIBLE);
 
-            boolean esTecnico = "TECNICO".equalsIgnoreCase(rol);
-            binding.fab.setVisibility(enListado && !esTecnico ? View.VISIBLE : View.GONE);
+            boolean esTecnicoLocal = RolHelper.esTecnico(this) || "TECNICO".equalsIgnoreCase(rol);
+            binding.fab.setVisibility(enListado && !esTecnicoLocal ? View.VISIBLE : View.GONE);
 
             if (!enListado) {
                 String titulo;
@@ -200,6 +215,7 @@ public class MainActivity extends AppCompatActivity {
                 else if (id == R.id.AddIncidentFragment) titulo = "Nuevo incidente";
                 else if (id == R.id.IncidentDetailFragment) titulo = "Detalle del incidente";
                 else if (id == R.id.AdminReportsFragment) titulo = "Reportes y métricas";
+                else if (id == R.id.MachineryFragment) titulo = "Maquinaria";
                 else titulo = destination.getLabel() == null ? "IncidentCaral" : destination.getLabel().toString();
 
                 binding.toolbar.setTitle(titulo);

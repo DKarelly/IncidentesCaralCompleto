@@ -130,6 +130,32 @@
 
             </LinearLayout>
 
+            <LinearLayout
+                android:id="@+id/nav_machinery"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:gravity="center"
+                android:clickable="true"
+                android:focusable="true">
+
+                <ImageView
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:src="@drawable/ic_tool_simple"
+                    android:contentDescription="Maquinaria" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Maquinaria"
+                    android:textSize="11sp"
+                    android:textColor="@color/textSecondary"
+                    android:layout_marginTop="3dp"/>
+
+            </LinearLayout>
+
             <!-- GESTIÓN -->
             <LinearLayout
                 android:id="@+id/nav_management"
