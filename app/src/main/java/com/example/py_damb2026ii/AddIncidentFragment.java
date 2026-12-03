@@ -263,8 +263,32 @@ public class AddIncidentFragment extends Fragment {
                     @Override
                     public void onSuccess(@NonNull List<AreaEmpresaDto> data) {
                         if (!isAdded() || binding == null) return;
+
+                        String areasAuthStr = sharedPref.getString("AREAS_AUTORIZADAS", "");
+                        List<AreaEmpresaDto> filtradas = new ArrayList<>();
+                        if (areasAuthStr.isEmpty()) {
+                            filtradas.addAll(data);
+                        } else {
+                            String[] authArr = areasAuthStr.split(",");
+                            for (AreaEmpresaDto area : data) {
+                                boolean permitida = false;
+                                for (String a : authArr) {
+                                    if (a.trim().equalsIgnoreCase(area.getNombre().trim()) || a.trim().equalsIgnoreCase(area.getId())) {
+                                        permitida = true;
+                                        break;
+                                    }
+                                }
+                                if (permitida) {
+                                    filtradas.add(area);
+                                }
+                            }
+                            if (filtradas.isEmpty()) {
+                                filtradas.addAll(data);
+                            }
+                        }
+
                         areasList.clear();
-                        areasList.addAll(data);
+                        areasList.addAll(filtradas);
                         areaAdapter.notifyDataSetChanged();
 
                         if (!areasList.isEmpty()) {

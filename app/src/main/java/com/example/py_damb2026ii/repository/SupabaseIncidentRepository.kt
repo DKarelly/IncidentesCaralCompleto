@@ -325,6 +325,19 @@ data class MantenimientoDto(
         get() = "MANT-" + id.take(8).uppercase()
 }
 
+@Serializable
+data class CrearIncidenteParams(
+    @SerialName("p_empresa_id") val empresaId: String,
+    @SerialName("p_sucursal_id") val sucursalId: String,
+    @SerialName("p_area_id") val areaId: String,
+    @SerialName("p_titulo") val titulo: String,
+    @SerialName("p_descripcion") val descripcion: String,
+    @SerialName("p_categoria") val categoria: String,
+    @SerialName("p_categoria_detalle") val categoriaDetalle: String? = null,
+    @SerialName("p_prioridad") val prioridad: String,
+    @SerialName("p_activo_id") val activoId: String? = null
+)
+
 interface IncidentCallback {
     fun onSuccess(incidenteId: String)
     fun onError(message: String)
@@ -982,34 +995,47 @@ object SupabaseIncidentRepository {
                     return@launch
                 }
 
-                val postgrest = SupabaseClientProvider.client.postgrest
-
-                val params = mutableMapOf<String, String>(
-                    "p_empresa_id" to empresaId,
-                    "p_sucursal_id" to sucursalId,
-                    "p_area_id" to areaId,
-                    "p_titulo" to titulo,
-                    "p_descripcion" to descripcion,
-                    "p_categoria" to categoria,
-                    "p_prioridad" to prioridad
+                val body = CrearIncidenteParams(
+                    empresaId = empresaId,
+                    sucursalId = sucursalId,
+                    areaId = areaId,
+                    titulo = titulo,
+                    descripcion = descripcion,
+                    categoria = categoria,
+                    categoriaDetalle = if (categoriaDetalle.isNullOrEmpty()) null else categoriaDetalle,
+                    prioridad = prioridad,
+                    activoId = if (activoId.isNullOrEmpty()) null else activoId
                 )
-                if (!categoriaDetalle.isNullOrEmpty()) {
-                    params["p_categoria_detalle"] = categoriaDetalle
-                }
-                if (!activoId.isNullOrEmpty()) {
-                    params["p_activo_id"] = activoId
-                }
 
-                val result = postgrest.rpc("inc_crear_incidente", params)
+                val json = kotlinx.serialization.json.Json {
+                    explicitNulls = true
+                    encodeDefaults = true
+                    ignoreUnknownKeys = true
+                }
+                val jsonString = json.encodeToString(CrearIncidenteParams.serializer(), body)
+                Log.d("SUPABASE_RPC", "JSON serializado para inc_crear_incidente: $jsonString")
+
+                val postgrest = SupabaseClientProvider.client.postgrest
+                val jsonElement = json.parseToJsonElement(jsonString)
+                val result = postgrest.rpc("inc_crear_incidente", jsonElement)
                 val incidenteId = result.data.trim('"').trim()
 
                 withContext(Dispatchers.Main) {
                     callback.onSuccess(incidenteId)
                 }
+            } catch (e: RestException) {
+                e.printStackTrace()
+                val msg = e.error ?: e.description ?: e.message ?: "Error al registrar incidente"
+                Log.e("SUPABASE_RPC", "RestException en inc_crear_incidente: $msg", e)
+                withContext(Dispatchers.Main) {
+                    callback.onError(msg)
+                }
             } catch (e: Exception) {
                 e.printStackTrace()
+                val msg = e.message ?: "Error de red"
+                Log.e("SUPABASE_RPC", "Exception en inc_crear_incidente: $msg", e)
                 withContext(Dispatchers.Main) {
-                    callback.onError("Error al registrar incidente: ${e.message}")
+                    callback.onError("Error al registrar incidente: $msg")
                 }
             }
         }
